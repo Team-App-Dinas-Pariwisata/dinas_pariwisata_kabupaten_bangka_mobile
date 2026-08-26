@@ -1,0 +1,191 @@
+import 'package:flutter/material.dart';
+import '../../core/api_client.dart';
+import '../../core/app_config.dart';
+import '../../core/app_theme.dart';
+import '../../core/session_controller.dart';
+import '../auth/login_screens.dart';
+import '../common/ui_helpers.dart';
+import 'tourism_screen.dart';
+import 'directory_screen.dart';
+import 'content_screen.dart';
+import 'support_screen.dart';
+import 'trash_detection_screen.dart';
+
+class PublicShell extends StatefulWidget {
+  final SessionController session;
+  const PublicShell({super.key, required this.session});
+  @override
+  State<PublicShell> createState() => _PublicShellState();
+}
+
+class _PublicShellState extends State<PublicShell> {
+  int index = 0;
+  @override
+  Widget build(BuildContext context) {
+    final pages = <Widget>[
+      HomePublicScreen(session: widget.session, onExplore: () => setState(() => index = 1)),
+      const TourismHubScreen(),
+      const DirectoryScreen(),
+      const PublicInfoHubScreen(),
+      const TrashDetectionScreen(),
+      PublicAccountScreen(session: widget.session),
+    ];
+    return Scaffold(
+      body: IndexedStack(index: index, children: pages),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: index,
+        onDestinationSelected: (v) => setState(() => index = v),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Beranda'),
+          NavigationDestination(icon: Icon(Icons.travel_explore_outlined), selectedIcon: Icon(Icons.travel_explore), label: 'Jelajah'),
+          NavigationDestination(icon: Icon(Icons.verified_outlined), selectedIcon: Icon(Icons.verified), label: 'Direktori'),
+          NavigationDestination(icon: Icon(Icons.newspaper_outlined), selectedIcon: Icon(Icons.newspaper), label: 'Informasi'),
+          NavigationDestination(icon: Icon(Icons.delete_outline), selectedIcon: Icon(Icons.delete), label: 'Deteksi'),
+          NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Akun'),
+        ],
+      ),
+      floatingActionButton: index == 5 ? null : FloatingActionButton.small(
+        heroTag: 'support-public',
+        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SupportScreen())),
+        child: const Icon(Icons.chat_bubble_outline),
+      ),
+    );
+  }
+}
+
+class HomePublicScreen extends StatefulWidget {
+  final SessionController session;
+  final VoidCallback onExplore;
+  const HomePublicScreen({super.key, required this.session, required this.onExplore});
+  @override
+  State<HomePublicScreen> createState() => _HomePublicScreenState();
+}
+
+class _HomePublicScreenState extends State<HomePublicScreen> {
+  bool loading = true;
+  String? error;
+  List<dynamic> news = [];
+  List<dynamic> events = [];
+  List<dynamic> featured = [];
+
+  @override
+  void initState() { super.initState(); load(); }
+
+  Future<void> load() async {
+    setState(() { loading = true; error = null; });
+    try {
+      final results = await Future.wait([
+        ApiClient.instance.get('/api/public/berita'),
+        ApiClient.instance.get('/api/public/acara'),
+        ApiClient.instance.get('/api/public/direktori', query: {'type':'ekraf','unggulan':'1','limit':'6'}),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        news = (results[0]['data'] as List? ?? []);
+        events = (results[1]['data'] as List? ?? []);
+        featured = (results[2]['data'] as List? ?? []);
+      });
+    } catch (e) { if (mounted) setState(() => error = e.toString()); }
+    finally { if (mounted) setState(() => loading = false); }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Row(children: [Image.asset('assets/images/logo.png', height: 34), const SizedBox(width: 10), const Expanded(child: Text('SI PARIK BANGKA', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)))]),
+        actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))],
+      ),
+      body: RefreshIndicator(onRefresh: load, child: loading ? loadingView() : ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+        children: [
+          _Hero(onExplore: widget.onExplore),
+          if (error != null) ...[const SizedBox(height: 12), errorView(error!, retry: load)],
+          const SizedBox(height: 22),
+          const SectionTitle(eyebrow: 'LAYANAN PUBLIK', title: 'Jelajahi Bangka dari satu aplikasi.'),
+          const SizedBox(height: 12),
+          GridView.count(
+            crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 1.55,
+            children: [
+              _Quick(icon: Icons.beach_access_outlined, label: 'Tempat Wisata', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TourismListScreen(kind:'tempat-wisata', title:'Tempat Wisata')))),
+              _Quick(icon: Icons.restaurant_outlined, label: 'Kuliner', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TourismListScreen(kind:'kuliner', title:'Kuliner')))),
+              _Quick(icon: Icons.hotel_outlined, label: 'Hotel', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TourismListScreen(kind:'hotel', title:'Hotel')))),
+              _Quick(icon: Icons.pets_outlined, label: 'Satwa Endemik', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TourismListScreen(kind:'satwa-endemik', title:'Satwa Endemik')))),
+            ],
+          ),
+          const SizedBox(height: 24),
+          SectionTitle(eyebrow: 'EKRAF UNGGULAN', title: 'Pelaku kreatif terverifikasi', trailing: TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DirectoryScreen(standalone:true))), child: const Text('Lihat semua'))),
+          const SizedBox(height: 10),
+          if (featured.isEmpty) const EmptyState(icon: Icons.storefront_outlined, title:'Belum ada data unggulan', message:'Data pelaku ekonomi kreatif akan tampil setelah diverifikasi.')
+          else SizedBox(height: 188, child: ListView.separated(scrollDirection: Axis.horizontal, itemCount: featured.length, separatorBuilder: (_,__) => const SizedBox(width:10), itemBuilder: (_,i) => _FeatureCard(item: Map<String,dynamic>.from(featured[i] as Map)))),
+          const SizedBox(height: 24),
+          SectionTitle(eyebrow:'BERITA TERBARU', title:'Informasi dari Kabupaten Bangka', trailing: TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ContentListScreen(type:'news'))), child: const Text('Lihat semua'))),
+          const SizedBox(height: 10),
+          ...news.take(3).map((x) => _NewsRow(item: Map<String,dynamic>.from(x as Map))),
+          const SizedBox(height: 24),
+          SectionTitle(eyebrow:'AGENDA', title:'Acara yang dapat Anda ikuti', trailing: TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ContentListScreen(type:'event'))), child: const Text('Lihat semua'))),
+          const SizedBox(height: 10),
+          ...events.take(3).map((x) => _EventRow(item: Map<String,dynamic>.from(x as Map))),
+        ],
+      )),
+    );
+  }
+}
+
+class _Hero extends StatelessWidget {
+  final VoidCallback onExplore;
+  const _Hero({required this.onExplore});
+  @override Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(24),
+    child: SizedBox(height: 290, child: Stack(fit: StackFit.expand, children: [
+      Image.asset('assets/images/hero.jpg', fit: BoxFit.cover),
+      Container(decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.bottomLeft,end: Alignment.topRight,colors:[Color(0xE617344A),Color(0x3517344A)]))),
+      Padding(padding: const EdgeInsets.all(22), child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.end, children: [
+        const Text('KABUPATEN BANGKA', style: TextStyle(color: AppColors.aqua, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
+        const SizedBox(height: 7),
+        const Text('Pariwisata dan ekonomi kreatif dalam satu genggaman.', style: TextStyle(color: Colors.white, fontSize: 28, height:1.05, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 10),
+        const Text('Temukan destinasi, kuliner, hotel, agenda, pelaku ekraf, dan layanan pengajuan.', style: TextStyle(color: Colors.white70, height:1.35)),
+        const SizedBox(height: 14),
+        FilledButton.icon(onPressed: onExplore, icon: const Icon(Icons.explore_outlined), label: const Text('Mulai Jelajah'), style: FilledButton.styleFrom(backgroundColor: AppColors.teal)),
+      ])),
+    ])),
+  );
+}
+
+class _Quick extends StatelessWidget {
+  final IconData icon; final String label; final VoidCallback onTap;
+  const _Quick({required this.icon,required this.label,required this.onTap});
+  @override Widget build(BuildContext context) => Card(child: InkWell(borderRadius:BorderRadius.circular(18),onTap:onTap,child:Padding(padding:const EdgeInsets.all(14),child:Row(children:[Container(width:42,height:42,decoration:BoxDecoration(color:AppColors.paperBlue,borderRadius:BorderRadius.circular(12)),child:Icon(icon,color:AppColors.tealDark)),const SizedBox(width:10),Expanded(child:Text(label,style:const TextStyle(fontWeight:FontWeight.w700)))]))));
+}
+
+class _FeatureCard extends StatelessWidget {
+  final Map<String,dynamic> item; const _FeatureCard({required this.item});
+  @override Widget build(BuildContext context) { final image=absoluteUrl('${item['image']??''}'); return SizedBox(width:220,child:Card(clipBehavior:Clip.antiAlias,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    SizedBox(height:94,width:double.infinity,child:image.isEmpty?Container(color:AppColors.paperBlue,child:const Icon(Icons.storefront,size:36)):Image.network(image,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Container(color:AppColors.paperBlue,child:const Icon(Icons.storefront)))),
+    Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('${item['title']??'-'}',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w800)),const SizedBox(height:4),Text('${item['category']??item['subtitle']??''}',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:12,color:AppColors.inkSoft)),const SizedBox(height:4),Text('${item['location']??''}',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11,color:AppColors.inkSoft))]))
+  ]))); }
+}
+
+class _NewsRow extends StatelessWidget { final Map<String,dynamic> item; const _NewsRow({required this.item});
+  @override Widget build(BuildContext context)=>Card(child:ListTile(contentPadding:const EdgeInsets.all(12),leading:_Thumb(url:'${item['foto_utama']??''}',icon:Icons.newspaper),title:Text('${item['judul']??'-'}',maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w700)),subtitle:Text('${item['nama_kategori']??''} • ${displayDate(item['tanggal_publikasi'])}',maxLines:1),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>ContentDetailScreen(type:'news',slug:'${item['slug']??''}'))))); }
+class _EventRow extends StatelessWidget { final Map<String,dynamic> item; const _EventRow({required this.item});
+  @override Widget build(BuildContext context)=>Card(child:ListTile(contentPadding:const EdgeInsets.all(12),leading:_Thumb(url:'${item['foto_utama']??''}',icon:Icons.event),title:Text('${item['nama_acara']??'-'}',maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w700)),subtitle:Text('${displayDate(item['tanggal_mulai'])} • ${item['nama_lokasi']??item['jenis_pelaksanaan']??''}',maxLines:1),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>ContentDetailScreen(type:'event',slug:'${item['slug']??''}'))))); }
+class _Thumb extends StatelessWidget { final String url; final IconData icon; const _Thumb({required this.url,required this.icon});
+  @override Widget build(BuildContext context){final u=absoluteUrl(url);return ClipRRect(borderRadius:BorderRadius.circular(10),child:SizedBox(width:62,height:62,child:u.isEmpty?Container(color:AppColors.paperBlue,child:Icon(icon)):Image.network(u,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Container(color:AppColors.paperBlue,child:Icon(icon)))));}}
+
+class PublicAccountScreen extends StatelessWidget {
+  final SessionController session; const PublicAccountScreen({super.key, required this.session});
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Akun')),body:ListView(padding:const EdgeInsets.all(16),children:[
+    Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(color:AppColors.portalNavy,borderRadius:BorderRadius.circular(24)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Icon(Icons.account_circle_outlined,color:Colors.white,size:46),const SizedBox(height:12),const Text('Masuk ke SI PARIK BANGKA',style:TextStyle(color:Colors.white,fontSize:24,fontWeight:FontWeight.w800)),const SizedBox(height:8),const Text('Petugas mengelola data dan verifikasi. Masyarakat memakai akun Google untuk membuat serta memantau pengajuan.',style:TextStyle(color:Colors.white70,height:1.4)),const SizedBox(height:16),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>StaffLoginScreen(session:session))),icon:const Icon(Icons.badge_outlined),label:const Text('Masuk Petugas / Admin'),style:FilledButton.styleFrom(backgroundColor:AppColors.teal))),const SizedBox(height:8),SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>ApplicantLoginScreen(session:session))),icon:const Icon(Icons.login,color:Colors.white),label:const Text('Masuk sebagai Pengaju',style:TextStyle(color:Colors.white)),style:OutlinedButton.styleFrom(side:const BorderSide(color:Colors.white54))))])),
+    const SizedBox(height:16),
+    Card(child:Column(children:[ListTile(leading:const Icon(Icons.support_agent),title:const Text('Pojok Bincang'),subtitle:const Text('Chat dengan petugas atau asisten AI'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const SupportScreen()))),const Divider(height:1),ListTile(leading:const Icon(Icons.info_outline),title:const Text('Tentang aplikasi'),subtitle:Text('${AppConfig.appName} • ${AppConfig.regionName}'))])),
+  ]));
+}
+
+String absoluteUrl(String value) {
+  if (value.isEmpty) return '';
+  if (value.startsWith('http://') || value.startsWith('https://')) return value;
+  final base = AppConfig.apiBaseUrl.endsWith('/') ? AppConfig.apiBaseUrl.substring(0,AppConfig.apiBaseUrl.length-1) : AppConfig.apiBaseUrl;
+  return value.startsWith('/') ? '$base$value' : '$base/$value';
+}
