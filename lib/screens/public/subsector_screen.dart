@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../core/api_client.dart';
+import '../../core/firebase_data_service.dart';
 import '../../core/app_theme.dart';
 import '../common/ui_helpers.dart';
 import 'directory_detail_screen.dart';
@@ -22,8 +22,8 @@ class _SubsectorListScreenState extends State<SubsectorListScreen> {
   Future<void> load() async {
     setState(() { loading = true; error = null; });
     try {
-      final r = await ApiClient.instance.get('/api/public/subsektor');
-      if (mounted) setState(() => items = r['data'] as List? ?? []);
+      final data = await FirebaseDataService.instance.publicSubsectors();
+      if (mounted) setState(() => items = data);
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
     } finally {
@@ -86,8 +86,7 @@ class _SubsectorDetailScreenState extends State<SubsectorDetailScreen> {
     final p = target ?? page;
     setState(() { loading = true; error = null; });
     try {
-      final r = await ApiClient.instance.get('/api/mobile/public/subsector', query: {'id': widget.id, 'page': p, 'pageSize': 9});
-      final d = Map<String, dynamic>.from(r['data'] as Map);
+      final d = await FirebaseDataService.instance.publicSubsector(widget.id, page:p, pageSize:9);
       if (!mounted) return;
       setState(() {
         subsector = Map<String, dynamic>.from(d['subsector'] as Map);

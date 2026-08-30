@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../core/api_client.dart';
+import '../../core/firebase_data_service.dart';
 import '../../core/session_controller.dart';
 import '../common/ui_helpers.dart';
 
@@ -50,8 +50,8 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
       error = null;
     });
     try {
-      final response = await ApiClient.instance.get('/api/admin/users');
-      if (mounted) setState(() => items = response['data'] as List? ?? []);
+      final response = await FirebaseDataService.instance.adminUsers();
+      if (mounted) setState(() => items = response);
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
     } finally {
@@ -73,8 +73,8 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
     final ok = await showDialog<bool>(
           context: context,
           builder: (_) => AlertDialog(
-            title: const Text('Hapus pengguna?'),
-            content: Text('${item['name']} tidak dapat login lagi setelah data dihapus.'),
+            title: const Text('Nonaktifkan pengguna?'),
+            content: Text('${item['name']} akan dinonaktifkan dan tidak dapat memakai akses petugas.'),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
@@ -82,7 +82,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('Hapus'),
+                child: const Text('Nonaktifkan'),
               ),
             ],
           ),
@@ -90,10 +90,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
         false;
     if (!ok) return;
     try {
-      final response = await ApiClient.instance.delete(
-        '/api/admin/users',
-        data: {'id': item['id']},
-      );
+      final response = await FirebaseDataService.instance.disableStaffProfile(item);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('${response['message']}')),
@@ -170,7 +167,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                         },
                         itemBuilder: (_) => const [
                           PopupMenuItem(value: 'edit', child: Text('Edit')),
-                          PopupMenuItem(value: 'delete', child: Text('Hapus')),
+                          PopupMenuItem(value: 'delete', child: Text('Nonaktifkan')),
                         ],
                       ),
                     ),
@@ -243,11 +240,21 @@ class _UserFormState extends State<_UserForm> {
         'status': status,
       };
       final dynamic response = editing
-          ? await ApiClient.instance.patch(
-              '/api/admin/users',
-              data: {'id': widget.initial!['id'], ...data},
+          ? await FirebaseDataService.instance.updateStaffProfile(
+              widget.initial!,
+              name: name.text.trim(),
+              email: email.text.trim(),
+              phone: phone.text.trim(),
+              status: status,
+              password: password.text,
             )
-          : await ApiClient.instance.post('/api/admin/users', data: data);
+          : await FirebaseDataService.instance.createStaffUser(
+              name: name.text.trim(),
+              email: email.text.trim(),
+              phone: phone.text.trim(),
+              password: password.text,
+              status: status,
+            );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('${response['message']}')),
@@ -284,6 +291,7 @@ class _UserFormState extends State<_UserForm> {
             const SizedBox(height: 10),
             TextFormField(
               controller: email,
+              enabled: !editing,
               keyboardType: TextInputType.emailAddress,
               decoration: const InputDecoration(labelText: 'Email'),
               validator: (v) => v == null || !v.contains('@') ? 'Email tidak valid.' : null,
@@ -298,8 +306,9 @@ class _UserFormState extends State<_UserForm> {
             TextFormField(
               controller: password,
               obscureText: true,
+              enabled: !editing,
               decoration: InputDecoration(
-                labelText: editing ? 'Kata sandi baru (opsional)' : 'Kata sandi',
+                labelText: editing ? 'Kata sandi dikelola di Firebase Auth' : 'Kata sandi',
               ),
               validator: (v) {
                 if (!editing && (v ?? '').length < 8) return 'Minimal 8 karakter.';

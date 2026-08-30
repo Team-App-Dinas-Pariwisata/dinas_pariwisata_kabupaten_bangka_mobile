@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
-import '../../core/api_client.dart';
+import '../../core/firebase_data_service.dart';
 import '../../core/app_theme.dart';
 import '../../core/session_controller.dart';
 import '../../data/resource_configs.dart';
@@ -10,14 +10,15 @@ import '../common/resource_form_screen.dart';
 import '../common/ui_helpers.dart';
 import 'submission_manager_screen.dart';
 import 'staff_chat_screen.dart';
+import 'detection_monitoring_screen.dart';
 
 class StaffShell extends StatefulWidget{final SessionController session;const StaffShell({super.key,required this.session});@override State<StaffShell>createState()=>_StaffShellState();}
-class _StaffShellState extends State<StaffShell>{int index=0;final labels=['Dashboard','Pengajuan','Berita','Acara','Tempat Wisata','Hotel','Kuliner','Satwa Endemik','Laporan','Pengaturan','Chat'];
+class _StaffShellState extends State<StaffShell>{int index=0;final labels=['Dashboard','Pengajuan','Berita','Acara','Tempat Wisata','Hotel','Kuliner','Satwa Endemik','Monitoring Deteksi','Laporan','Pengaturan','Chat'];
  @override Widget build(BuildContext context){final pages=<Widget>[
   const StaffDashboardScreen(),const SubmissionManagerScreen(),
-  ResourceManagerScreen(config:resourceConfigs['berita']!),ResourceManagerScreen(config:resourceConfigs['acara']!),ResourceManagerScreen(config:resourceConfigs['tempat-wisata']!),ResourceManagerScreen(config:resourceConfigs['hotel']!),ResourceManagerScreen(config:resourceConfigs['kuliner']!),ResourceManagerScreen(config:resourceConfigs['satwa-endemik']!),const ReportScreen(),AccountSettingsScreen(session:widget.session),const StaffChatScreen(),
+  ResourceManagerScreen(config:resourceConfigs['berita']!),ResourceManagerScreen(config:resourceConfigs['acara']!),ResourceManagerScreen(config:resourceConfigs['tempat-wisata']!),ResourceManagerScreen(config:resourceConfigs['hotel']!),ResourceManagerScreen(config:resourceConfigs['kuliner']!),ResourceManagerScreen(config:resourceConfigs['satwa-endemik']!),const DetectionMonitoringScreen(),const ReportScreen(),AccountSettingsScreen(session:widget.session),const StaffChatScreen(),
  ];return Scaffold(appBar:AppBar(title:Text(labels[index]),leading:Builder(builder:(context)=>IconButton(icon:const Icon(Icons.menu),onPressed:()=>Scaffold.of(context).openDrawer()))),drawer:Drawer(child:SafeArea(child:Column(children:[Padding(padding:const EdgeInsets.all(18),child:Row(children:[Image.asset('assets/images/logo.png',height:42),const SizedBox(width:10),const Expanded(child:Text('SI PARIK\nBANGKA',style:TextStyle(fontWeight:FontWeight.w900,height:1.05)))])),const Divider(height:1),Expanded(child:ListView.builder(itemCount:labels.length,itemBuilder:(_,i)=>ListTile(selected:index==i,leading:Icon(_icon(i)),title:Text(labels[i]),onTap:(){Navigator.pop(context);setState(()=>index=i);}))),const Divider(height:1),ListTile(leading:const Icon(Icons.logout,color:AppColors.danger),title:const Text('Keluar'),onTap:()async{Navigator.pop(context);await widget.session.logout();})]))),body:IndexedStack(index:index,children:pages));}
- IconData _icon(int i)=>[Icons.dashboard_outlined,Icons.fact_check_outlined,Icons.newspaper_outlined,Icons.event_outlined,Icons.beach_access_outlined,Icons.hotel_outlined,Icons.restaurant_outlined,Icons.pets_outlined,Icons.analytics_outlined,Icons.settings_outlined,Icons.chat_bubble_outline][i];}
+ IconData _icon(int i)=>[Icons.dashboard_outlined,Icons.fact_check_outlined,Icons.newspaper_outlined,Icons.event_outlined,Icons.beach_access_outlined,Icons.hotel_outlined,Icons.restaurant_outlined,Icons.pets_outlined,Icons.monitor_heart_outlined,Icons.analytics_outlined,Icons.settings_outlined,Icons.chat_bubble_outline][i];}
 
 class StaffDashboardScreen extends StatefulWidget {
   const StaffDashboardScreen({super.key});
@@ -43,9 +44,9 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
       error = null;
     });
     try {
-      final response = await ApiClient.instance.get('/api/dashboard/summary');
+      final response = await FirebaseDataService.instance.dashboardSummary();
       if (mounted) {
-        setState(() => data = Map<String, dynamic>.from(response['data'] as Map));
+        setState(() => data = Map<String, dynamic>.from(response));
       }
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
@@ -164,14 +165,11 @@ class _ResourceManagerScreenState extends State<ResourceManagerScreen> {
       error = null;
     });
     try {
-      final r = await Future.wait([
-        ApiClient.instance.get('/api/crud', query: {'resource': widget.config.key}),
-        ApiClient.instance.get('/api/lookups'),
-      ]);
-      final lookupData = Map<String, dynamic>.from(r[1]['data'] as Map);
+      final rows = await FirebaseDataService.instance.resourceRows(widget.config.key);
+      final lookupData = await FirebaseDataService.instance.staffLookups();
       if (!mounted) return;
       setState(() {
-        all = r[0]['data'] as List? ?? [];
+        all = rows;
         lookups = lookupData.map(
           (k, v) => MapEntry(
             k,
@@ -238,10 +236,7 @@ class _ResourceManagerScreenState extends State<ResourceManagerScreen> {
     if (!ok) return;
 
     try {
-      final r = await ApiClient.instance.delete(
-        '/api/crud',
-        data: {'resource': widget.config.key, 'id': item['id']},
-      );
+      final r = await FirebaseDataService.instance.removeResource(widget.config, item['id']);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('${r['message']}')),
@@ -362,9 +357,9 @@ class _ReportScreenState extends State<ReportScreen> {
       error = null;
     });
     try {
-      final response = await ApiClient.instance.get('/api/dashboard/summary');
+      final response = await FirebaseDataService.instance.dashboardSummary();
       if (mounted) {
-        setState(() => data = Map<String, dynamic>.from(response['data'] as Map));
+        setState(() => data = Map<String, dynamic>.from(response));
       }
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
@@ -498,6 +493,6 @@ class _ReportScreenState extends State<ReportScreen> {
 
 class AccountSettingsScreen extends StatefulWidget{final SessionController session;const AccountSettingsScreen({super.key,required this.session});@override State<AccountSettingsScreen>createState()=>_AccountSettingsScreenState();}
 class _AccountSettingsScreenState extends State<AccountSettingsScreen>{final name=TextEditingController(),phone=TextEditingController(),current=TextEditingController(),password=TextEditingController();bool loading=true,saving=false;String email='';@override void initState(){super.initState();load();}@override void dispose(){for(final c in[name,phone,current,password])c.dispose();super.dispose();}
- Future<void>load()async{try{final r=await ApiClient.instance.get('/api/account');final d=Map<String,dynamic>.from(r['data']as Map);name.text='${d['name']??''}';phone.text='${d['phone']??''}';email='${d['email']??''}';}finally{if(mounted)setState(()=>loading=false);}}
- Future<void>save()async{setState(()=>saving=true);try{final r=await ApiClient.instance.patch('/api/account',data:{'name':name.text.trim(),'phone':phone.text.trim(),'currentPassword':current.text,'newPassword':password.text});if(mounted){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('${r['message']}')));current.clear();password.clear();}}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>saving=false);}}
+ Future<void>load()async{try{final d=await FirebaseDataService.instance.account();name.text='${d['name']??''}';phone.text='${d['phone']??''}';email='${d['email']??''}';}finally{if(mounted)setState(()=>loading=false);}}
+ Future<void>save()async{setState(()=>saving=true);try{final r=await FirebaseDataService.instance.updateAccount(name:name.text.trim(),phone:phone.text.trim(),currentPassword:current.text,newPassword:password.text);if(mounted){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('${r['message']}')));current.clear();password.clear();}}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>saving=false);}}
  @override Widget build(BuildContext context)=>loading?loadingView():ListView(padding:const EdgeInsets.all(16),children:[TextField(controller:name,decoration:const InputDecoration(labelText:'Nama')),const SizedBox(height:12),TextFormField(initialValue:email,enabled:false,decoration:const InputDecoration(labelText:'Email')),const SizedBox(height:12),TextField(controller:phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Nomor telepon')),const SizedBox(height:20),const Text('Ganti kata sandi',style:TextStyle(fontWeight:FontWeight.w800)),const SizedBox(height:8),TextField(controller:current,obscureText:true,decoration:const InputDecoration(labelText:'Kata sandi saat ini')),const SizedBox(height:12),TextField(controller:password,obscureText:true,decoration:const InputDecoration(labelText:'Kata sandi baru (minimal 8 karakter)')),const SizedBox(height:16),ElevatedButton.icon(onPressed:saving?null:save,icon:const Icon(Icons.save_outlined),label:Text(saving?'Menyimpan…':'Simpan Pengaturan')),const SizedBox(height:10),OutlinedButton.icon(onPressed:()=>widget.session.logout(),icon:const Icon(Icons.logout),label:const Text('Keluar'))]);}

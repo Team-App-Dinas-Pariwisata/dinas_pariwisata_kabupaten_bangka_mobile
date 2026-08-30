@@ -1,0 +1,5 @@
+File gambar binary tidak ada di test.zip yang diterima.
+Kembalikan aset asli minimal:
+- logo.png
+- hero.jpg
+serta aset gambar lain yang dipakai aplikasi Anda.

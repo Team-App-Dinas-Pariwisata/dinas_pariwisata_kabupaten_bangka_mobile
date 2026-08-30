@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
-import '../../core/api_client.dart';
+import '../../core/firebase_data_service.dart';
 import '../../core/app_theme.dart';
 import '../common/ui_helpers.dart';
 import 'public_shell.dart' show absoluteUrl;
@@ -109,8 +109,7 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
       hasSearched = false;
     });
     try {
-      final response = await ApiClient.instance.get('/api/public/rekomendasi', query: {'category': category});
-      final list = ((response['data'] as Map?)?['criteria'] as List?) ?? [];
+      final list = FirebaseDataService.instance.recommendationCriteria(category);
       final overrides = _initialPriorityOverrides();
       if (!mounted) return;
       setState(() {
@@ -183,7 +182,7 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
       hasSearched = true;
     });
     try {
-      final response = await ApiClient.instance.post('/api/public/rekomendasi', data: {
+      final data = await FirebaseDataService.instance.recommendations({
         'category': category,
         'keyword': keyword.text.trim(),
         'latitude': n(latitude),
@@ -205,7 +204,6 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
         },
         'limit': 12,
       });
-      final data = Map<String, dynamic>.from(response['data'] as Map);
       if (!mounted) return;
       setState(() {
         results = data['items'] as List? ?? [];

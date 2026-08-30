@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "1045265074749",
+    "firebase_url": "https://dinas-pariwisata-bangka-default-rtdb.firebaseio.com",
+    "project_id": "dinas-pariwisata-bangka",
+    "storage_bucket": "dinas-pariwisata-bangka.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1045265074749:android:55e91d6427af0ce821f854",
+        "android_client_info": {
+          "package_name": "com.example.si_parik_bangka_mobile"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1045265074749-e26ojf7ar7jl74vr8lii4h4o8m88a834.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.si_parik_bangka_mobile",
+            "certificate_hash": "633a176e495b8f63ae647ba6d9df2692d83eacee"
+          }
+        },
+        {
+          "client_id": "1045265074749-d889qu9sprg96lr4phtb2ndpn5fshmsf.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCmMMNvqXNKoo9OpmmUlLHwaUR5U3mSVAo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1045265074749-d889qu9sprg96lr4phtb2ndpn5fshmsf.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

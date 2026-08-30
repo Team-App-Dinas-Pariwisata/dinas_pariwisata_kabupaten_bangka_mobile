@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../core/api_client.dart';
+import '../../core/firebase_data_service.dart';
 import '../../core/app_theme.dart';
 import '../common/ui_helpers.dart';
 import 'public_shell.dart' show absoluteUrl;
@@ -106,11 +106,7 @@ class _ContentListScreenState extends State<ContentListScreen> {
       error = null;
     });
     try {
-      final response = await ApiClient.instance.get(
-        '/api/mobile/public/content',
-        query: {'type': widget.type, 'page': targetPage, 'pageSize': 12},
-      );
-      final data = Map<String, dynamic>.from(response['data'] as Map);
+      final data = await FirebaseDataService.instance.publicContent(widget.type, page: targetPage, pageSize: 12);
       if (!mounted) return;
       setState(() {
         items = data['items'] as List? ?? [];
@@ -269,11 +265,8 @@ class _ContentDetailScreenState extends State<ContentDetailScreen> {
 
   Future<void> load() async {
     try {
-      final response = await ApiClient.instance.get(
-        '/api/mobile/public/content',
-        query: {'type': widget.type, 'slug': widget.slug},
-      );
-      if (mounted) setState(() => item = Map<String, dynamic>.from(response['data'] as Map));
+      final data = await FirebaseDataService.instance.publicContent(widget.type, slug: widget.slug);
+      if (mounted) setState(() => item = Map<String, dynamic>.from(data));
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
     } finally {

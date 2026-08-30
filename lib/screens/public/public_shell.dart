@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../core/api_client.dart';
+import '../../core/firebase_data_service.dart';
 import '../../core/app_config.dart';
 import '../../core/app_theme.dart';
 import '../../core/session_controller.dart';
@@ -75,15 +75,15 @@ class _HomePublicScreenState extends State<HomePublicScreen> {
     setState(() { loading = true; error = null; });
     try {
       final results = await Future.wait([
-        ApiClient.instance.get('/api/public/berita'),
-        ApiClient.instance.get('/api/public/acara'),
-        ApiClient.instance.get('/api/public/direktori', query: {'type':'ekraf','unggulan':'1','limit':'6'}),
+        FirebaseDataService.instance.publicContent('news', page: 1, pageSize: 6),
+        FirebaseDataService.instance.publicContent('event', page: 1, pageSize: 6),
+        FirebaseDataService.instance.directory(type: 'ekraf', featuredOnly: true, limit: 6),
       ]);
       if (!mounted) return;
       setState(() {
-        news = (results[0]['data'] as List? ?? []);
-        events = (results[1]['data'] as List? ?? []);
-        featured = (results[2]['data'] as List? ?? []);
+        news = ((results[0] as Map<String, dynamic>)['items'] as List? ?? []);
+        events = ((results[1] as Map<String, dynamic>)['items'] as List? ?? []);
+        featured = results[2] as List? ?? [];
       });
     } catch (e) { if (mounted) setState(() => error = e.toString()); }
     finally { if (mounted) setState(() => loading = false); }
@@ -179,13 +179,8 @@ class PublicAccountScreen extends StatelessWidget {
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Akun')),body:ListView(padding:const EdgeInsets.all(16),children:[
     Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(color:AppColors.portalNavy,borderRadius:BorderRadius.circular(24)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Icon(Icons.account_circle_outlined,color:Colors.white,size:46),const SizedBox(height:12),const Text('Masuk ke SI PARIK BANGKA',style:TextStyle(color:Colors.white,fontSize:24,fontWeight:FontWeight.w800)),const SizedBox(height:8),const Text('Petugas mengelola data dan verifikasi. Masyarakat memakai akun Google untuk membuat serta memantau pengajuan.',style:TextStyle(color:Colors.white70,height:1.4)),const SizedBox(height:16),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>StaffLoginScreen(session:session))),icon:const Icon(Icons.badge_outlined),label:const Text('Masuk Petugas / Admin'),style:FilledButton.styleFrom(backgroundColor:AppColors.teal))),const SizedBox(height:8),SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>ApplicantLoginScreen(session:session))),icon:const Icon(Icons.login,color:Colors.white),label:const Text('Masuk sebagai Pengaju',style:TextStyle(color:Colors.white)),style:OutlinedButton.styleFrom(side:const BorderSide(color:Colors.white54))))])),
     const SizedBox(height:16),
-    Card(child:Column(children:[ListTile(leading:const Icon(Icons.support_agent),title:const Text('Pojok Bincang'),subtitle:const Text('Chat dengan petugas atau asisten AI'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const SupportScreen()))),const Divider(height:1),ListTile(leading:const Icon(Icons.info_outline),title:const Text('Tentang aplikasi'),subtitle:Text('${AppConfig.appName} • ${AppConfig.regionName}'))])),
+    Card(child:Column(children:[ListTile(leading:const Icon(Icons.support_agent),title:const Text('Pojok Bincang'),subtitle:const Text('Chat langsung dengan petugas'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const SupportScreen()))),const Divider(height:1),ListTile(leading:const Icon(Icons.info_outline),title:const Text('Tentang aplikasi'),subtitle:Text('${AppConfig.appName} • ${AppConfig.regionName}'))])),
   ]));
 }
 
-String absoluteUrl(String value) {
-  if (value.isEmpty) return '';
-  if (value.startsWith('http://') || value.startsWith('https://')) return value;
-  final base = AppConfig.apiBaseUrl.endsWith('/') ? AppConfig.apiBaseUrl.substring(0,AppConfig.apiBaseUrl.length-1) : AppConfig.apiBaseUrl;
-  return value.startsWith('/') ? '$base$value' : '$base/$value';
-}
+String absoluteUrl(String value) => AppConfig.absoluteWebUrl(value);

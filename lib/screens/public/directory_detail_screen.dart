@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../../core/api_client.dart';
+import '../../core/firebase_data_service.dart';
 import '../../core/app_theme.dart';
 import '../common/ui_helpers.dart';
 import 'public_shell.dart' show absoluteUrl;
@@ -30,8 +30,7 @@ class _DirectoryDetailScreenState extends State<DirectoryDetailScreen> {
   Future<void> load() async {
     setState(() { loading = true; error = null; });
     try {
-      final r = await ApiClient.instance.get('/api/mobile/public/directory', query: {'type': widget.type, 'id': widget.id});
-      final d = Map<String, dynamic>.from(r['data'] as Map);
+      final d = await FirebaseDataService.instance.directoryDetail(widget.type, widget.id);
       if (!mounted) return;
       setState(() {
         item = Map<String, dynamic>.from(d['item'] as Map);

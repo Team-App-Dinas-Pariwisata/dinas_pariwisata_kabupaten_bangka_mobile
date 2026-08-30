@@ -1,8 +1,7 @@
 import 'dart:io';
-import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import '../../core/api_client.dart';
+import '../../core/firebase_data_service.dart';
 import '../../core/app_theme.dart';
 import '../../models/form_models.dart';
 
@@ -68,13 +67,11 @@ class _ResourceFormScreenState extends State<ResourceFormScreen> {
   Future<String?> uploadImage(String key, PlatformFile file) async {
     final path = file.path;
     if (path == null || !File(path).existsSync()) return null;
-    final form = FormData.fromMap({
-      'resource': widget.config.key,
-      'image': await MultipartFile.fromFile(path, filename: file.name),
-    });
-    final payload = await ApiClient.instance.multipart('/api/uploads/r2', form);
-    final data = Map<String, dynamic>.from(payload['data'] as Map);
-    return '${data['storageUrl'] ?? data['url'] ?? ''}';
+    return FirebaseDataService.instance.uploadFile(
+      File(path),
+      'resources/${widget.config.key}/$key',
+      filename: file.name,
+    );
   }
 
   Future<void> save() async {
@@ -99,12 +96,11 @@ class _ResourceFormScreenState extends State<ResourceFormScreen> {
           data[field.key] = _text[field.key]?.text.trim() ?? '';
         }
       }
-      dynamic payload;
-      if (editing) {
-        payload = await ApiClient.instance.patch('/api/crud', data: {'resource': widget.config.key, 'id': widget.initial!['id'], 'data': data});
-      } else {
-        payload = await ApiClient.instance.post('/api/crud', data: {'resource': widget.config.key, 'data': data});
-      }
+      final payload = await FirebaseDataService.instance.saveResource(
+        widget.config,
+        data,
+        id: editing ? widget.initial!['id'] : null,
+      );
       if (!mounted) return;
       Navigator.pop(context, '${payload['message'] ?? 'Data berhasil disimpan.'}');
     } catch (e) {

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../core/api_client.dart';
+import '../../core/firebase_data_service.dart';
 import '../../core/app_theme.dart';
 import '../common/ui_helpers.dart';
 
@@ -27,8 +27,8 @@ class _StaffChatScreenState extends State<StaffChatScreen> {
       error = null;
     });
     try {
-      final response = await ApiClient.instance.get('/api/chat/staff');
-      if (mounted) setState(() => items = response['data'] as List? ?? []);
+      final data = await FirebaseDataService.instance.staffConversations();
+      if (mounted) setState(() => items = data);
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
     } finally {
@@ -123,22 +123,8 @@ class _StaffConversationScreenState extends State<StaffConversationScreen> {
 
   Future<void> load() async {
     try {
-      final response = await ApiClient.instance.get(
-        '/api/chat/staff',
-        query: {'conversation_id': widget.id},
-      );
-      final list = (response['data'] as Map?)?['messages'] as List? ?? [];
+      final list = await FirebaseDataService.instance.staffMessages(widget.id);
       if (mounted) setState(() => messages = list);
-      if (list.isNotEmpty) {
-        final last = Map<String, dynamic>.from(list.last as Map);
-        await ApiClient.instance.patch(
-          '/api/chat/staff',
-          data: {
-            'conversation_id': widget.id,
-            'last_read_message_id': last['id'],
-          },
-        );
-      }
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
     } finally {
@@ -151,10 +137,7 @@ class _StaffConversationScreenState extends State<StaffConversationScreen> {
     if (text.isEmpty) return;
     setState(() => sending = true);
     try {
-      await ApiClient.instance.post(
-        '/api/chat/staff',
-        data: {'conversation_id': widget.id, 'message': text},
-      );
+      await FirebaseDataService.instance.sendStaffMessage(widget.id, text);
       input.clear();
       await load();
     } catch (e) {

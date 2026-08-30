@@ -1,13 +1,16 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+
 import '../models/app_user.dart';
-import 'api_client.dart';
 import 'app_config.dart';
+import 'firebase_data_service.dart';
+import 'mobile_session_store.dart';
 
 class SessionController extends ChangeNotifier {
-  final _storage = const FlutterSecureStorage();
-  final _api = ApiClient.instance;
+  final _firebase = FirebaseDataService.instance;
+  final _store = MobileSessionStore.instance;
+
   AppUser? user;
   bool initialized = false;
   bool busy = false;
@@ -17,18 +20,28 @@ class SessionController extends ChangeNotifier {
   bool get isLoggedIn => user != null;
 
   Future<void> restore() async {
-    final token = await _storage.read(key: 'session_token');
-    if (token == null || token.isEmpty) {
-      initialized = true;
-      notifyListeners();
-      return;
-    }
     try {
-      final payload = await _api.get('/api/mobile/me');
-      user = AppUser.fromJson(Map<String, dynamic>.from(payload['data'] as Map));
+      await _store.restore();
+      final firebaseUser = FirebaseAuth.instance.currentUser;
+      if (_store.user != null && firebaseUser != null && !firebaseUser.isAnonymous) {
+        user = await _firebase.currentAppUser();
+      } else {
+        user = null;
+      }
     } catch (_) {
-      await _storage.delete(key: 'session_token');
+      user = null;
+      await _store.clear();
     }
+
+    if (user == null) {
+      try {
+        if (FirebaseAuth.instance.currentUser != null && !FirebaseAuth.instance.currentUser!.isAnonymous) {
+          await FirebaseAuth.instance.signOut();
+        }
+        await _firebase.ensureAnonymousSession();
+      } catch (_) {}
+    }
+
     initialized = true;
     notifyListeners();
   }
@@ -38,15 +51,14 @@ class SessionController extends ChangeNotifier {
     error = null;
     notifyListeners();
     try {
-      final payload = await _api.post('/api/mobile/auth/login', data: {
-        'email': email.trim().toLowerCase(),
-        'password': password,
-        'role': role,
-      });
-      await _applyLoginPayload(payload);
+      user = await _firebase.loginStaff(email, password, role);
       return true;
     } catch (e) {
       error = e.toString();
+      try {
+        await FirebaseAuth.instance.signOut();
+        await _firebase.ensureAnonymousSession();
+      } catch (_) {}
       return false;
     } finally {
       busy = false;
@@ -59,24 +71,33 @@ class SessionController extends ChangeNotifier {
     error = null;
     notifyListeners();
     try {
-      if (AppConfig.googleServerClientId.isEmpty) {
-        throw ApiException('GOOGLE_SERVER_CLIENT_ID belum diisi. Isi nilainya pada file .env di root project Flutter.');
-      }
       final signIn = GoogleSignIn.instance;
       if (!_googleInitialized) {
-        await signIn.initialize(serverClientId: AppConfig.googleServerClientId);
+        await signIn.initialize();
         _googleInitialized = true;
       }
       final account = await signIn.authenticate();
-      final idToken = account.authentication.idToken;
+      final authentication = account.authentication;
+      final idToken = authentication.idToken;
       if (idToken == null || idToken.isEmpty) {
-        throw ApiException('Google tidak mengembalikan ID token. Periksa konfigurasi OAuth Android/iOS.');
+        throw const FirebaseDataException(
+          'Google tidak mengembalikan ID token. Periksa konfigurasi SHA-1/SHA-256 dan OAuth Android.',
+        );
       }
-      final payload = await _api.post('/api/mobile/auth/google', data: {'idToken': idToken});
-      await _applyLoginPayload(payload);
+
+      // Google ID token diverifikasi oleh backend. Akun sumber tetap node `pengguna`.
+      // Backend kemudian menerbitkan custom token agar Firebase Rules mengenali role/db_id.
+      user = await _firebase.loginGoogleIdToken(idToken);
+      if (user == null || user!.role != 'pengaju') {
+        throw const FirebaseDataException('Akun Google ini bukan akun pengaju.');
+      }
       return true;
     } catch (e) {
       error = e.toString();
+      try {
+        await FirebaseAuth.instance.signOut();
+        await _firebase.ensureAnonymousSession();
+      } catch (_) {}
       return false;
     } finally {
       busy = false;
@@ -84,21 +105,19 @@ class SessionController extends ChangeNotifier {
     }
   }
 
-  Future<void> _applyLoginPayload(dynamic payload) async {
-    final token = '${payload['token'] ?? ''}';
-    if (token.isEmpty) throw ApiException('Server tidak mengembalikan token sesi mobile.');
-    await _storage.write(key: 'session_token', value: token);
-    user = AppUser.fromJson(Map<String, dynamic>.from(payload['user'] as Map));
+  Future<void> refreshProfile() async {
+    user = await _firebase.currentAppUser();
+    if (user != null) await _store.updateUser(user!);
+    notifyListeners();
   }
 
   Future<void> logout() async {
     try {
-      await _api.post('/api/auth/logout');
-    } catch (_) {}
-    try {
       if (_googleInitialized) await GoogleSignIn.instance.signOut();
     } catch (_) {}
-    await _storage.delete(key: 'session_token');
+    try { await FirebaseAuth.instance.signOut(); } catch (_) {}
+    await _store.clear();
+    try { await _firebase.ensureAnonymousSession(); } catch (_) {}
     user = null;
     error = null;
     notifyListeners();

@@ -73,7 +73,7 @@ class ApplicantLoginScreen extends StatelessWidget {
       ),
       if(session.error!=null)...[const SizedBox(height:14),Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:Colors.red.shade50,borderRadius:BorderRadius.circular(12)),child:Text(session.error!,style:TextStyle(color:Colors.red.shade800)))],
       const SizedBox(height:18),
-      const Text('Catatan: Google OAuth mobile memakai Client ID yang sama sebagai server client ID. Konfigurasi lengkap tersedia di README ZIP.', style: TextStyle(fontSize:12,color:AppColors.inkSoft,height:1.45)),
+      const Text('Pastikan OAuth Google Android sudah dikonfigurasi dan SHA-1/SHA-256 aplikasi terdaftar. Akun pengaju tetap disimpan pada node pengguna. Detail tersedia di README ZIP.', style: TextStyle(fontSize:12,color:AppColors.inkSoft,height:1.45)),
     ])),
   );
 }

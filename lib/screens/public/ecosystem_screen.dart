@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../../core/api_client.dart';
+import '../../core/firebase_data_service.dart';
 import '../../core/app_theme.dart';
 import '../common/ui_helpers.dart';
 
@@ -21,8 +21,8 @@ class _EkrafStatisticsScreenState extends State<EkrafStatisticsScreen> {
   Future<void> load() async {
     setState(() { loading = true; error = null; });
     try {
-      final r = await ApiClient.instance.get('/api/public/statistik-ekraf');
-      if (mounted) setState(() => data = Map<String, dynamic>.from(r as Map));
+      final r = await FirebaseDataService.instance.ekrafStatistics();
+      if (mounted) setState(() => data = Map<String, dynamic>.from(r));
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
     } finally {

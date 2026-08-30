@@ -1,0 +1,4 @@
+File model binary tidak ada di test.zip yang diterima.
+Kembalikan aset model asli:
+- sampah.tflite
+- labels.txt
