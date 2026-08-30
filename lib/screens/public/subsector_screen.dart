@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/resilient_network_image.dart';
 import '../../core/firebase_data_service.dart';
 import '../../core/app_theme.dart';
 import '../common/ui_helpers.dart';
@@ -145,7 +146,7 @@ class _EkrafCard extends StatelessWidget {
       child: InkWell(
         onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => DirectoryDetailScreen(type: 'ekraf', id: int.parse('${item['id']}'), fallback: {...item, 'type': 'ekraf'}))),
         child: Row(children: [
-          SizedBox(width: 105, height: 120, child: image.isEmpty ? Container(color: AppColors.paperBlue, child: const Icon(Icons.storefront_outlined)) : Image.network(image, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: AppColors.paperBlue, child: const Icon(Icons.storefront_outlined)))),
+          SizedBox(width: 105, height: 120, child: image.isEmpty ? Container(color: AppColors.paperBlue, child: const Icon(Icons.storefront_outlined)) : ResilientNetworkImage(image, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: AppColors.paperBlue, child: const Icon(Icons.storefront_outlined)))),
           const SizedBox(width: 12),
           Expanded(child: Padding(padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if ('${item['unggulan'] ?? 0}' == '1') const Text('★ UNGGULAN', style: TextStyle(fontSize: 10, color: AppColors.tealDark, fontWeight: FontWeight.w900)),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/resilient_network_image.dart';
 import '../../core/firebase_data_service.dart';
 import '../../core/app_config.dart';
 import '../../core/app_theme.dart';
@@ -66,7 +67,7 @@ class _HomePublicScreenState extends State<HomePublicScreen> {
   String? error;
   List<dynamic> news = [];
   List<dynamic> events = [];
-  List<dynamic> featured = [];
+  List<dynamic> approved = [];
 
   @override
   void initState() { super.initState(); load(); }
@@ -77,13 +78,13 @@ class _HomePublicScreenState extends State<HomePublicScreen> {
       final results = await Future.wait([
         FirebaseDataService.instance.publicContent('news', page: 1, pageSize: 6),
         FirebaseDataService.instance.publicContent('event', page: 1, pageSize: 6),
-        FirebaseDataService.instance.directory(type: 'ekraf', featuredOnly: true, limit: 6),
+        FirebaseDataService.instance.directory(limit: 2000),
       ]);
       if (!mounted) return;
       setState(() {
         news = ((results[0] as Map<String, dynamic>)['items'] as List? ?? []);
         events = ((results[1] as Map<String, dynamic>)['items'] as List? ?? []);
-        featured = results[2] as List? ?? [];
+        approved = results[2] as List? ?? [];
       });
     } catch (e) { if (mounted) setState(() => error = e.toString()); }
     finally { if (mounted) setState(() => loading = false); }
@@ -114,10 +115,10 @@ class _HomePublicScreenState extends State<HomePublicScreen> {
             ],
           ),
           const SizedBox(height: 24),
-          SectionTitle(eyebrow: 'EKRAF UNGGULAN', title: 'Pelaku kreatif terverifikasi', trailing: TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DirectoryScreen(standalone:true))), child: const Text('Lihat semua'))),
+          SectionTitle(eyebrow: 'PENGAJU DISETUJUI', title: 'Direktori terverifikasi', trailing: TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DirectoryScreen(standalone:true))), child: const Text('Buka direktori'))),
           const SizedBox(height: 10),
-          if (featured.isEmpty) const EmptyState(icon: Icons.storefront_outlined, title:'Belum ada data unggulan', message:'Data pelaku ekonomi kreatif akan tampil setelah diverifikasi.')
-          else SizedBox(height: 188, child: ListView.separated(scrollDirection: Axis.horizontal, itemCount: featured.length, separatorBuilder: (_,__) => const SizedBox(width:10), itemBuilder: (_,i) => _FeatureCard(item: Map<String,dynamic>.from(featured[i] as Map)))),
+          if (approved.isEmpty) const EmptyState(icon: Icons.verified_outlined, title:'Belum ada pengajuan disetujui', message:'Pelaku Ekraf, SDM Pariwisata, dan Komunitas akan tampil setelah disetujui petugas dan memenuhi syarat publikasi.')
+          else SizedBox(height: 188, child: ListView.separated(scrollDirection: Axis.horizontal, itemCount: approved.length, separatorBuilder: (_,__) => const SizedBox(width:10), itemBuilder: (_,i) => _FeatureCard(item: Map<String,dynamic>.from(approved[i] as Map)))),
           const SizedBox(height: 24),
           SectionTitle(eyebrow:'BERITA TERBARU', title:'Informasi dari Kabupaten Bangka', trailing: TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ContentListScreen(type:'news'))), child: const Text('Lihat semua'))),
           const SizedBox(height: 10),
@@ -162,9 +163,19 @@ class _Quick extends StatelessWidget {
 class _FeatureCard extends StatelessWidget {
   final Map<String,dynamic> item; const _FeatureCard({required this.item});
   @override Widget build(BuildContext context) { final image=absoluteUrl('${item['image']??''}'); return SizedBox(width:220,child:Card(clipBehavior:Clip.antiAlias,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    SizedBox(height:94,width:double.infinity,child:image.isEmpty?Container(color:AppColors.paperBlue,child:const Icon(Icons.storefront,size:36)):Image.network(image,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Container(color:AppColors.paperBlue,child:const Icon(Icons.storefront)))),
-    Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('${item['title']??'-'}',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w800)),const SizedBox(height:4),Text('${item['category']??item['subtitle']??''}',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:12,color:AppColors.inkSoft)),const SizedBox(height:4),Text('${item['location']??''}',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11,color:AppColors.inkSoft))]))
+    SizedBox(height:94,width:double.infinity,child:image.isEmpty?Container(color:AppColors.paperBlue,child:const Icon(Icons.storefront,size:36)):ResilientNetworkImage(image,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Container(color:AppColors.paperBlue,child:const Icon(Icons.storefront)))),
+    Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('${item['title']??'-'}',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w800)),const SizedBox(height:4),Text(_directoryTypeLabel('${item['type']??''}', '${item['category']??item['subtitle']??''}'),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:12,color:AppColors.inkSoft)),const SizedBox(height:4),Text('${item['location']??''}',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11,color:AppColors.inkSoft))]))
   ]))); }
+}
+
+String _directoryTypeLabel(String type, String detail) {
+  final label = type == 'sdm'
+      ? 'SDM Pariwisata'
+      : type == 'komunitas'
+          ? 'Komunitas / Asosiasi'
+          : 'Pelaku Ekraf';
+  final d = detail.trim();
+  return d.isEmpty ? label : '$label • $d';
 }
 
 class _NewsRow extends StatelessWidget { final Map<String,dynamic> item; const _NewsRow({required this.item});
@@ -172,7 +183,7 @@ class _NewsRow extends StatelessWidget { final Map<String,dynamic> item; const _
 class _EventRow extends StatelessWidget { final Map<String,dynamic> item; const _EventRow({required this.item});
   @override Widget build(BuildContext context)=>Card(child:ListTile(contentPadding:const EdgeInsets.all(12),leading:_Thumb(url:'${item['foto_utama']??''}',icon:Icons.event),title:Text('${item['nama_acara']??'-'}',maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w700)),subtitle:Text('${displayDate(item['tanggal_mulai'])} • ${item['nama_lokasi']??item['jenis_pelaksanaan']??''}',maxLines:1),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>ContentDetailScreen(type:'event',slug:'${item['slug']??''}'))))); }
 class _Thumb extends StatelessWidget { final String url; final IconData icon; const _Thumb({required this.url,required this.icon});
-  @override Widget build(BuildContext context){final u=absoluteUrl(url);return ClipRRect(borderRadius:BorderRadius.circular(10),child:SizedBox(width:62,height:62,child:u.isEmpty?Container(color:AppColors.paperBlue,child:Icon(icon)):Image.network(u,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Container(color:AppColors.paperBlue,child:Icon(icon)))));}}
+  @override Widget build(BuildContext context){final u=absoluteUrl(url);return ClipRRect(borderRadius:BorderRadius.circular(10),child:SizedBox(width:62,height:62,child:u.isEmpty?Container(color:AppColors.paperBlue,child:Icon(icon)):ResilientNetworkImage(u,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Container(color:AppColors.paperBlue,child:Icon(icon)))));}}
 
 class PublicAccountScreen extends StatelessWidget {
   final SessionController session; const PublicAccountScreen({super.key, required this.session});

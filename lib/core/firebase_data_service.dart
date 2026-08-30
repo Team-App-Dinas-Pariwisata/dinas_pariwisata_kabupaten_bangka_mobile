@@ -8,6 +8,7 @@ import '../data/resource_configs.dart';
 import '../data/submission_configs.dart';
 import '../models/app_user.dart';
 import '../models/form_models.dart';
+import 'app_config.dart';
 import 'mobile_session_store.dart';
 import 'secure_web_service.dart';
 
@@ -451,22 +452,39 @@ class FirebaseDataService {
     return {'sub':sub,'kec':kec,'kel':kel};
   }
 
+
+  String? _publicDirectoryImage(String type, dynamic id, dynamic source) {
+    final original = textOrNull(source);
+    if (original == null) return null;
+    if (!AppConfig.isSubmissionR2Reference(original)) return original;
+    final publicUrl = AppConfig.publicDirectoryImageUrl(type, id);
+    return publicUrl.isEmpty ? original : publicUrl;
+  }
+
   Future<List<Map<String,dynamic>>> _buildDirectoryTypeFromPrivate(String type) async {
     final maps=await _directoryMaps();
     String? loc(dynamic kel,dynamic kec,dynamic address){final parts=<String>[];if(maps['kel']!['$kel']?.isNotEmpty==true)parts.add(maps['kel']!['$kel']!);if(maps['kec']!['$kec']?.isNotEmpty==true)parts.add(maps['kec']!['$kec']!);return parts.isNotEmpty?parts.join(', '):textOrNull(address);}
     if(type=='ekraf'){
-      final rows=(await all('pengajuan_ekraf')).where((r)=>'${r['status']}'=='Disetujui').map((r)=>{'id':r['id'],'type':'ekraf','title':textOrNull(r['nama_merek'])??textOrNull(r['nama_usaha'])??r['nama_lengkap']??'Pelaku Ekraf','subtitle':r['nama_lengkap'],'category':maps['sub']!['${r['subsektor_id']}'],'subsektor_id':r['subsektor_id'],'kecamatan_id':r['kecamatan_usaha_id'],'location':loc(r['kelurahan_usaha_id'],r['kecamatan_usaha_id'],r['alamat_usaha']),'description':textOrNull(r['deskripsi_usaha'])??textOrNull(r['produk_jasa']),'image':textOrNull(r['file_logo_usaha'])??textOrNull(r['file_foto_dokumentasi'])??textOrNull(r['file_foto_diri']),'unggulan':r['unggulan']??0,'registration_number':r['no_registrasi'],'address':r['alamat_usaha'],'latitude':r['latitude'],'longitude':r['longitude'],'updated_at':r['updated_at'],'year_started':r['tahun_mulai_usaha']??r['tahun_berdiri'],'employee_count':r['jumlah_tenaga_kerja'],'products_services':r['produk_jasa'],'vision':r['visi_usaha'],'mission':r['misi_usaha'],'achievements':r['prestasi'],'trainings':r['pelatihan'],'exhibitions':r['pameran'],'social_media':r['media_sosial'],'website':r['website'],'shopee':r['link_shopee'],'role':null,'workplace':null,'workplace_address':null,'start_month':null,'start_year':null,'organization_kind':null,'legal_status':null,'legal_number':null,'chairman':null,'vision_mission':null}).toList();
+      final rows=(await all('pengajuan_ekraf')).where((r)=>'${r['status']}'=='Disetujui').map((r)=>{'id':r['id'],'type':'ekraf','title':textOrNull(r['nama_merek'])??textOrNull(r['nama_usaha'])??r['nama_lengkap']??'Pelaku Ekraf','subtitle':r['nama_lengkap'],'category':maps['sub']!['${r['subsektor_id']}'],'subsektor_id':r['subsektor_id'],'kecamatan_id':r['kecamatan_usaha_id'],'location':loc(r['kelurahan_usaha_id'],r['kecamatan_usaha_id'],r['alamat_usaha']),'description':textOrNull(r['deskripsi_usaha'])??textOrNull(r['produk_jasa']),'image':_publicDirectoryImage('ekraf',r['id'],textOrNull(r['file_logo_usaha'])??textOrNull(r['file_foto_dokumentasi'])??textOrNull(r['file_foto_diri'])),'unggulan':r['unggulan']??0,'registration_number':r['no_registrasi'],'address':r['alamat_usaha'],'latitude':r['latitude'],'longitude':r['longitude'],'updated_at':r['updated_at'],'year_started':r['tahun_mulai_usaha']??r['tahun_berdiri'],'employee_count':r['jumlah_tenaga_kerja'],'products_services':r['produk_jasa'],'vision':r['visi_usaha'],'mission':r['misi_usaha'],'achievements':r['prestasi'],'trainings':r['pelatihan'],'exhibitions':r['pameran'],'social_media':r['media_sosial'],'website':r['website'],'shopee':r['link_shopee'],'role':null,'workplace':null,'workplace_address':null,'start_month':null,'start_year':null,'organization_kind':null,'legal_status':null,'legal_number':null,'chairman':null,'vision_mission':null}).toList();
       rows.sort((a,b)=>(num.tryParse('${b['unggulan']??0}') ?? 0).compareTo(num.tryParse('${a['unggulan']??0}') ?? 0));return rows;
     }
     if(type=='sdm'){
-      final rows=(await all('pengajuan_sdm_pariwisata')).where((r)=>'${r['status_pengajuan']}'=='Disetujui'&&truthy(r['persetujuan_publikasi'])).map((r)=>{'id':r['id'],'type':'sdm','title':r['nama_lengkap']??'SDM Pariwisata','subtitle':r['jabatan'],'category':'SDM Pariwisata','kecamatan_id':r['kecamatan_id'],'location':r['tempat_bertugas'],'description':r['tempat_bertugas'],'image':r['file_foto_diri'],'unggulan':0,'registration_number':r['no_registrasi'],'address':r['alamat_bertugas'],'updated_at':r['updated_at'],'role':r['jabatan'],'workplace':r['tempat_bertugas'],'workplace_address':r['alamat_bertugas'],'start_month':r['bulan_mulai_bertugas'],'start_year':r['tahun_mulai_bertugas']}).toList();return rows;
+      final rows=(await all('pengajuan_sdm_pariwisata')).where((r)=>'${r['status_pengajuan']}'=='Disetujui'&&truthy(r['persetujuan_publikasi'])).map((r)=>{'id':r['id'],'type':'sdm','title':r['nama_lengkap']??'SDM Pariwisata','subtitle':r['jabatan'],'category':'SDM Pariwisata','kecamatan_id':r['kecamatan_id'],'location':r['tempat_bertugas'],'description':r['tempat_bertugas'],'image':_publicDirectoryImage('sdm',r['id'],r['file_foto_diri']),'unggulan':0,'registration_number':r['no_registrasi'],'address':r['alamat_bertugas'],'updated_at':r['updated_at'],'role':r['jabatan'],'workplace':r['tempat_bertugas'],'workplace_address':r['alamat_bertugas'],'start_month':r['bulan_mulai_bertugas'],'start_year':r['tahun_mulai_bertugas']}).toList();return rows;
     }
-    final rows=(await all('pengajuan_komunitas_asosiasi')).where((r)=>'${r['status_pengajuan']}'=='Disetujui'&&truthy(r['persetujuan_publikasi'])).map((r)=>{'id':r['id'],'type':'komunitas','title':r['nama_organisasi']??'Komunitas','subtitle':r['kategori'],'category':maps['sub']!['${r['subsektor_id']}']??r['kategori'],'subsektor_id':r['subsektor_id'],'kecamatan_id':r['kecamatan_id'],'location':loc(r['kelurahan_id'],r['kecamatan_id'],r['alamat']),'description':r['rincian'],'image':textOrNull(r['file_logo_organisasi'])??textOrNull(r['file_foto_dokumentasi']),'unggulan':0,'registration_number':r['no_registrasi'],'address':r['alamat'],'latitude':r['latitude'],'longitude':r['longitude'],'updated_at':r['updated_at'],'organization_kind':r['kategori'],'legal_status':r['status_badan_hukum'],'legal_number':r['nomor_akta'],'chairman':r['nama_ketua'],'vision_mission':r['visi_misi']}).toList();return rows;
+    final rows=(await all('pengajuan_komunitas_asosiasi')).where((r)=>'${r['status_pengajuan']}'=='Disetujui'&&truthy(r['persetujuan_publikasi'])).map((r)=>{'id':r['id'],'type':'komunitas','title':r['nama_organisasi']??'Komunitas','subtitle':r['kategori'],'category':maps['sub']!['${r['subsektor_id']}']??r['kategori'],'subsektor_id':r['subsektor_id'],'kecamatan_id':r['kecamatan_id'],'location':loc(r['kelurahan_id'],r['kecamatan_id'],r['alamat']),'description':r['rincian'],'image':_publicDirectoryImage('komunitas',r['id'],textOrNull(r['file_logo_organisasi'])??textOrNull(r['file_foto_dokumentasi'])),'unggulan':0,'registration_number':r['no_registrasi'],'address':r['alamat'],'latitude':r['latitude'],'longitude':r['longitude'],'updated_at':r['updated_at'],'organization_kind':r['kategori'],'legal_status':r['status_badan_hukum'],'legal_number':r['nomor_akta'],'chairman':r['nama_ketua'],'vision_mission':r['visi_misi']}).toList();return rows;
   }
 
 
   Future<List<Map<String,dynamic>>> _directoryType(String type) async {
-    final rows = await all('public_directory/$type');
+    final rawRows = await all('public_directory/$type');
+    final rows = rawRows.map((row) {
+      final item = Map<String,dynamic>.from(row);
+      final source = item['image'];
+      if (source != null) {
+        item['image'] = _publicDirectoryImage(type, item['id'], source);
+      }
+      return item;
+    }).toList();
     rows.sort((a,b)=>(num.tryParse('${b['unggulan']??0}')??0).compareTo(num.tryParse('${a['unggulan']??0}')??0));
     return rows;
   }

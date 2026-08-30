@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/resilient_network_image.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/firebase_data_service.dart';
 import '../../core/app_theme.dart';
@@ -93,7 +94,7 @@ class _DirectoryDetailScreenState extends State<DirectoryDetailScreen> {
         onRefresh: load,
         child: ListView(children: [
           if (image.isNotEmpty)
-            Image.network(image, height: 240, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(height: 180, color: AppColors.paperBlue, child: const Icon(Icons.storefront_outlined, size: 50))),
+            ResilientNetworkImage(image, height: 240, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(height: 180, color: AppColors.paperBlue, child: const Icon(Icons.storefront_outlined, size: 50))),
           Padding(
             padding: const EdgeInsets.all(18),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

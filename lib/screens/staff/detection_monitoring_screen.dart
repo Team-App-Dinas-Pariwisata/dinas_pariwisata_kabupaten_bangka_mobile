@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import '../../core/resilient_network_image.dart';
 
 import '../../core/app_config.dart';
 import '../../core/app_theme.dart';
@@ -406,7 +407,7 @@ class _DetectionMonitoringScreenState extends State<DetectionMonitoringScreen> {
                 height: 138,
                 child: image.isEmpty
                     ? Container(color: AppColors.paperBlue, child: const Icon(Icons.image_outlined, color: AppColors.portalAccent))
-                    : Image.network(
+                    : ResilientNetworkImage(
                         image,
                         fit: BoxFit.cover,
                         errorBuilder: (_, __, ___) => Container(color: AppColors.paperBlue, child: const Icon(Icons.broken_image_outlined)),
@@ -485,7 +486,7 @@ class _DetectionMonitoringScreenState extends State<DetectionMonitoringScreen> {
             if (image.isNotEmpty)
               ClipRRect(
                 borderRadius: BorderRadius.circular(16),
-                child: Image.network(image, height: 280, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                child: ResilientNetworkImage(image, height: 280, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
               ),
             const SizedBox(height: 16),
             _detailRow('Pelapor', '${item['nama_pelapor'] ?? '-'}'),
