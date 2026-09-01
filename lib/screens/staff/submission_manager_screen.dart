@@ -67,6 +67,7 @@ class _SubmissionListState extends State<_SubmissionList> {
   String? error;
   String search = '';
   List<dynamic> all = [];
+  dynamic deletingId;
 
   @override
   void initState() {
@@ -136,6 +137,44 @@ class _SubmissionListState extends State<_SubmissionList> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
       }
+    }
+  }
+
+  Future<void> removeSubmission(Map<String, dynamic> item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Hapus pengajuan?'),
+        content: Text('Pengajuan "${title(item)}" akan dihapus permanen dari database MySQL. Foto/dokumen yang dikelola backend juga ikut dibersihkan bila tersedia.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
+            onPressed: () => Navigator.pop(context, true),
+            icon: const Icon(Icons.delete_outline),
+            label: const Text('Hapus Permanen'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    setState(() => deletingId = item['id']);
+    try {
+      final response = await ApiClient.instance.delete(
+        '/api/mobile/submissions',
+        data: {'type': widget.type, 'id': item['id']},
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${response['message'] ?? 'Pengajuan berhasil dihapus.'}')),
+        );
+      }
+      await load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+    } finally {
+      if (mounted) setState(() => deletingId = null);
     }
   }
 
@@ -354,6 +393,17 @@ class _SubmissionListState extends State<_SubmissionList> {
                                 '${item['unggulan'] ?? 0}' == '1' ? Icons.star : Icons.star_border,
                               ),
                             ),
+                          OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: Colors.red.shade700,
+                              side: BorderSide(color: Colors.red.shade200),
+                            ),
+                            onPressed: deletingId == item['id'] ? null : () => removeSubmission(item),
+                            icon: deletingId == item['id']
+                                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                                : const Icon(Icons.delete_outline, size: 17),
+                            label: Text(deletingId == item['id'] ? 'Menghapus…' : 'Hapus'),
+                          ),
                         ],
                       ),
                     ],

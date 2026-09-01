@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/resilient_network_image.dart';
 import '../../core/api_client.dart';
 import '../../core/app_theme.dart';
 import '../common/ui_helpers.dart';
@@ -199,7 +200,7 @@ class _ContentCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (image.isNotEmpty)
-              Image.network(
+              ResilientNetworkImage(
                 image,
                 height: 160,
                 width: double.infinity,
@@ -304,7 +305,7 @@ class _ContentDetailScreenState extends State<ContentDetailScreen> {
       body: ListView(
         children: [
           if (image.isNotEmpty)
-            Image.network(
+            ResilientNetworkImage(
               image,
               height: 235,
               width: double.infinity,

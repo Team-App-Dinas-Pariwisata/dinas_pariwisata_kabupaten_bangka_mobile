@@ -1,7 +1,7 @@
 name: si_parik_bangka_mobile
-description: Mobile client SI PARIK BANGKA - Kabupaten Bangka.
+description: Mobile client SI PARIK BANGKA - MySQL/API, feature-parity update from mobile_firebase.
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.3.3+7
 
 environment:
   sdk: '>=3.10.0 <4.0.0'

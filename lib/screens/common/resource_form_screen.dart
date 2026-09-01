@@ -22,6 +22,7 @@ class _ResourceFormScreenState extends State<ResourceFormScreen> {
   final Map<String, bool> _checks = {};
   final Map<String, String?> _selects = {};
   final Map<String, PlatformFile?> _images = {};
+  final Map<String, Set<String>> _multis = {};
   bool saving = false;
   String? error;
 
@@ -34,6 +35,8 @@ class _ResourceFormScreenState extends State<ResourceFormScreen> {
       final raw = widget.initial?[field.key] ?? field.defaultValue;
       if (field.type == 'checkbox') {
         _checks[field.key] = raw == true || raw == 1 || raw == '1';
+      } else if (field.type == 'multicheck') {
+        _multis[field.key] = (raw is List ? raw : []).map((e) => '$e').toSet();
       } else if (field.type == 'select') {
         _selects[field.key] = raw == null || '$raw'.isEmpty ? null : '$raw';
       } else if (field.type != 'image') {
@@ -85,6 +88,8 @@ class _ResourceFormScreenState extends State<ResourceFormScreen> {
       for (final field in widget.config.fields) {
         if (field.type == 'checkbox') {
           data[field.key] = _checks[field.key] ?? false;
+        } else if (field.type == 'multicheck') {
+          data[field.key] = (_multis[field.key] ?? {}).map((e) => int.tryParse(e) ?? e).toList();
         } else if (field.type == 'select') {
           data[field.key] = _selects[field.key] ?? '';
         } else if (field.type == 'image') {
@@ -135,6 +140,25 @@ class _ResourceFormScreenState extends State<ResourceFormScreen> {
         onChanged: saving ? null : (v) => setState(() => _checks[field.key] = v),
         contentPadding: EdgeInsets.zero,
         title: Text(field.label, style: const TextStyle(fontWeight: FontWeight.w600)),
+      );
+    }
+    if (field.type == 'multicheck') {
+      final opts = optionsFor(field);
+      final selected = _multis[field.key] ?? <String>{};
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(field.label, style: const TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          Wrap(spacing: 8, runSpacing: 4, children: opts.map((o) => FilterChip(
+            label: Text(o.label),
+            selected: selected.contains('${o.value}'),
+            onSelected: saving ? null : (v) => setState(() {
+              if (v) { selected.add('${o.value}'); } else { selected.remove('${o.value}'); }
+              _multis[field.key] = selected;
+            }),
+          )).toList()),
+        ],
       );
     }
     if (field.type == 'select') {

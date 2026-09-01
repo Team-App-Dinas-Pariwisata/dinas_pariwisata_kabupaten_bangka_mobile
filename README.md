@@ -23,6 +23,9 @@ Aplikasi mobile **tidak membuat database baru**. Flutter memakai backend Next.js
 - Asisten AI melalui `/api/ai/chat`.
 - Hasil rekomendasi dari AI dapat dibuka ke layar Pencarian Rekomendasi.
 - Informasi kontak Dinas Pariwisata dan Kebudayaan Kabupaten Bangka.
+- Deteksi sampah YOLO dengan kamera/galeri, GPS, pemilihan lokasi database, catatan, bounding box, dan pengiriman laporan ke backend MySQL.
+- Beranda menampilkan direktori pengaju yang sudah disetujui dari Pelaku Ekraf, SDM Pariwisata, dan Komunitas.
+- Loader gambar lebih tahan terhadap URL relatif/proxy Cloudflare R2 dan dapat membawa sesi backend untuk gambar privat.
 
 ### Petugas, role `pengguna`
 
@@ -45,6 +48,8 @@ Aplikasi mobile **tidak membuat database baru**. Flutter memakai backend Next.js
 - Cetak laporan ke PDF / dialog print native perangkat.
 - Pengaturan profil dan perubahan kata sandi.
 - Chat dengan pengunjung.
+- Monitoring Deteksi: statistik, tren 7 hari, lokasi/pelapor/jenis sampah terbanyak, detail foto hasil deteksi, pencarian, dan hapus laporan.
+- Hapus permanen pengajuan Ekraf/SDM/Komunitas melalui endpoint backend mobile.
 
 ### Admin, role `admin`
 
@@ -165,11 +170,25 @@ app/api/mobile/public/tourism/route.ts
 app/api/mobile/public/content/route.ts
 app/api/mobile/public/directory/route.ts
 app/api/mobile/public/subsector/route.ts
+app/api/mobile/detections/route.ts
+app/api/mobile/submissions/route.ts
 ```
 
 Endpoint tersebut menggunakan library project web yang sudah ada, termasuk `@/lib/auth`, `@/lib/db`, `@/lib/password`, `@/lib/session`, `@/lib/public-tourism`, `@/lib/public-content`, `@/lib/public-directory`, dan `@/lib/public-subsectors`.
 
 Tidak ada migration database tambahan untuk Flutter.
+
+
+### Endpoint tambahan untuk parity fitur terbaru
+
+Fitur yang di-port dari `mobile_firebase` tetap menyimpan data di MySQL, sehingga aplikasi mobile memanggil backend untuk operasi berikut:
+
+- `GET /api/mobile/detections?limit=1000` — daftar laporan deteksi untuk petugas.
+- `POST /api/mobile/detections` (multipart) — simpan laporan deteksi + foto hasil bounding box ke backend/R2.
+- `DELETE /api/mobile/detections` — hapus laporan deteksi dan file terkait.
+- `DELETE /api/mobile/submissions` — hapus pengajuan dan file terkait.
+
+Backend harus mengimplementasikan route tersebut dengan tabel MySQL/schema SI PARIK yang sama. Flutter tidak mengakses Firebase dan tidak membutuhkan `google-services.json`.
 
 ## Konfigurasi `.env`
 

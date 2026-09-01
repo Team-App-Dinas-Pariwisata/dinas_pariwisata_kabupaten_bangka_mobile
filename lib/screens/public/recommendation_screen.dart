@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/resilient_network_image.dart';
 import 'package:geolocator/geolocator.dart';
 import '../../core/api_client.dart';
 import '../../core/app_theme.dart';
@@ -44,6 +45,12 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
   Map<String, dynamic>? meta;
   bool hasSearched = false;
 
+  // Filter dimulai dalam keadaan terbuka. Setelah rekomendasi berhasil
+  // ditemukan, panel akan menutup otomatis agar hasil langsung terlihat.
+  bool filtersExpanded = true;
+  final ScrollController _scrollController = ScrollController();
+  final GlobalKey _filterPanelKey = GlobalKey();
+
   final categories = const {
     'tempat-wisata': 'Tempat Wisata',
     'kuliner': 'Kuliner',
@@ -65,6 +72,7 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
     longitude.dispose();
     maxDistance.dispose();
     maxBudget.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -76,7 +84,9 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
     latitude.text = p['latitude'] ?? '';
     longitude.text = p['longitude'] ?? '';
     if (p.containsKey('maxDistanceKm')) maxDistance.text = p['maxDistanceKm'] ?? '';
-    maxBudget.text = p['maxBudget'] ?? '';
+    final incomingBudget = p['maxBudget'] ?? '';
+    final inferredBudget = incomingBudget.isNotEmpty ? _budgetFromText(p['aiMessage'] ?? '') : null;
+    maxBudget.text = inferredBudget != null ? inferredBudget.round().toString() : incomingBudget;
     parking = p['parking'] == '1';
     prayerRoom = p['prayerRoom'] == '1';
     childFriendly = p['childFriendly'] == '1';
@@ -106,7 +116,9 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
       loadingCriteria = true;
       error = null;
       results = [];
+      meta = null;
       hasSearched = false;
+      filtersExpanded = true;
     });
     try {
       final response = await ApiClient.instance.get('/api/public/rekomendasi', query: {'category': category});
@@ -139,6 +151,7 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
       deliveryOnly = observationOnly = educationalLocationOnly = false;
       minStars = 0;
       maxBudget.clear();
+      filtersExpanded = true;
     });
     loadCriteria();
   }
@@ -175,6 +188,47 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
 
   double? n(TextEditingController c) => c.text.trim().isEmpty ? null : double.tryParse(c.text.trim().replaceAll(',', '.'));
 
+  double? _budgetFromText(String text) {
+    final normalized = text.toLowerCase();
+
+    final rupiah = RegExp(r'\brp\s*(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?').firstMatch(normalized);
+    if (rupiah != null) {
+      final integer = rupiah.group(1)!.replaceAll('.', '');
+      final amount = double.tryParse(rupiah.group(2) != null ? '$integer.${rupiah.group(2)}' : integer);
+      if (amount != null) return amount;
+    }
+
+    final compact = RegExp(r'(\d+(?:[.,]\d+)?)\s*(ribu|rb|k|juta|jt)\b').firstMatch(normalized);
+    if (compact != null) {
+      final rawNumber = compact.group(1)!.replaceAll(',', '.');
+      final number = double.tryParse(rawNumber);
+      if (number == null) return null;
+      final unit = compact.group(2)!;
+      final multiplier = (unit == 'juta' || unit == 'jt') ? 1000000.0 : 1000.0;
+      return number * multiplier;
+    }
+
+    final contextual = RegExp(r'(?:harga|tiket|budget|biaya)[^0-9]{0,40}(\d{1,3}(?:\.\d{3})+)').firstMatch(normalized);
+    if (contextual != null) return double.tryParse(contextual.group(1)!.replaceAll('.', ''));
+
+    return null;
+  }
+
+  double? budgetN(TextEditingController c) {
+    final raw = c.text.trim().toLowerCase();
+    if (raw.isEmpty) return null;
+
+    final fromWords = _budgetFromText(raw);
+    if (fromWords != null) return fromWords;
+
+    // Format Indonesia: titik lazim dipakai sebagai pemisah ribuan, mis. 20.000.
+    // Untuk nominal Rupiah kita hilangkan titik pemisah ribuan dan gunakan koma sebagai desimal.
+    final cleaned = raw.replaceAll(RegExp(r'[^0-9,.-]'), '');
+    if (cleaned.isEmpty) return null;
+    final normalized = cleaned.replaceAll('.', '').replaceAll(',', '.');
+    return double.tryParse(normalized);
+  }
+
   Future<void> runSearch() async {
     if (criteria.isEmpty) return;
     setState(() {
@@ -189,7 +243,7 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
         'latitude': n(latitude),
         'longitude': n(longitude),
         'maxDistanceKm': n(maxDistance),
-        'maxBudget': n(maxBudget),
+        'maxBudget': budgetN(maxBudget),
         'priorities': priorities.map((k, v) => MapEntry(k, v.round())),
         'requirements': {
           'parking': parking,
@@ -206,11 +260,17 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
         'limit': 12,
       });
       final data = Map<String, dynamic>.from(response['data'] as Map);
+      final items = data['items'] as List? ?? [];
       if (!mounted) return;
       setState(() {
-        results = data['items'] as List? ?? [];
+        results = items;
         meta = data;
+        if (items.isNotEmpty) filtersExpanded = false;
       });
+
+      if (items.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToCollapsedFilter());
+      }
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
     } finally {
@@ -264,11 +324,190 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: widgets);
   }
 
+  Future<void> _scrollToCollapsedFilter() async {
+    // Tunggu animasi minimize selesai, lalu posisikan panel ringkas di bagian
+    // atas viewport. Dengan begitu tombol Buka tetap terlihat dan hasil
+    // rekomendasi langsung berada tepat di bawahnya.
+    await Future<void>.delayed(const Duration(milliseconds: 320));
+    if (!mounted) return;
+    final targetContext = _filterPanelKey.currentContext;
+    if (targetContext == null) return;
+    await Scrollable.ensureVisible(
+      targetContext,
+      duration: const Duration(milliseconds: 420),
+      curve: Curves.easeOutCubic,
+      alignment: 0.0,
+    );
+  }
+
+  void _toggleFilters() {
+    setState(() => filtersExpanded = !filtersExpanded);
+  }
+
+  String _filterSummary() {
+    final parts = <String>[categories[category] ?? category];
+    if (keyword.text.trim().isNotEmpty) parts.add('“${keyword.text.trim()}”');
+    final distance = maxDistance.text.trim();
+    if (distance.isNotEmpty) parts.add('maks. $distance km');
+    final budget = maxBudget.text.trim();
+    if (budget.isNotEmpty) parts.add('budget Rp$budget');
+    return parts.join(' • ');
+  }
+
+  Widget _filterForm() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        DropdownButtonFormField<String>(
+          initialValue: category,
+          decoration: const InputDecoration(labelText: 'Kategori'),
+          items: categories.entries.map((e) => DropdownMenuItem(value: e.key, child: Text(e.value))).toList(),
+          onChanged: searching ? null : (v) { if (v != null && v != category) changeCategory(v); },
+        ),
+        const SizedBox(height: 10),
+        TextField(controller: keyword, decoration: const InputDecoration(labelText: 'Kata kunci', hintText: 'Contoh: pantai, seafood, keluarga')),
+        const SizedBox(height: 16),
+        const Text('Lokasi dan batas pencarian', style: TextStyle(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(child: TextField(controller: latitude, keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true), decoration: const InputDecoration(labelText: 'Latitude'))),
+          const SizedBox(width: 8),
+          Expanded(child: TextField(controller: longitude, keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true), decoration: const InputDecoration(labelText: 'Longitude'))),
+        ]),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: locating ? null : detectLocation,
+          icon: locating ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.my_location),
+          label: const Text('Gunakan Lokasi Saya'),
+        ),
+        if (locationMessage != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(locationMessage!, style: const TextStyle(fontSize: 12, color: AppColors.inkSoft))),
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(child: TextField(controller: maxDistance, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Jarak maks. (km)'))),
+          const SizedBox(width: 8),
+          Expanded(child: TextField(controller: maxBudget, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Budget maks. (Rp)'))),
+        ]),
+        const SizedBox(height: 18),
+        const Text('Kebutuhan khusus', style: TextStyle(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 6),
+        requirementsSection(),
+        const SizedBox(height: 18),
+        const Text('Prioritas penilaian', style: TextStyle(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 6),
+        if (loadingCriteria)
+          loadingView()
+        else
+          ...criteria.map((x) {
+            final c = Map<String, dynamic>.from(x as Map);
+            final code = '${c['code']}';
+            final value = priorities[code] ?? 3;
+            return Card(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Expanded(child: Text('${c['label'] ?? code}', style: const TextStyle(fontWeight: FontWeight.w800))),
+                    Text('${value.round()}/5', style: const TextStyle(color: AppColors.tealDark, fontWeight: FontWeight.w800)),
+                  ]),
+                  Text(c['type'] == 'cost' ? 'Cost, nilai lebih kecil lebih baik' : 'Benefit, nilai lebih besar lebih baik', style: const TextStyle(fontSize: 11, color: AppColors.inkSoft)),
+                  Slider(value: value, min: 1, max: 5, divisions: 4, onChanged: (v) => setState(() => priorities[code] = v)),
+                  if ('${c['description'] ?? ''}'.isNotEmpty) Text('${c['description']}', style: const TextStyle(fontSize: 12, color: AppColors.inkSoft)),
+                ]),
+              ),
+            );
+          }),
+        if (error != null) Padding(padding: const EdgeInsets.only(top: 10), child: errorView(error!, retry: loadCriteria)),
+        const SizedBox(height: 12),
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton.icon(
+            onPressed: searching || loadingCriteria || criteria.isEmpty ? null : runSearch,
+            icon: searching ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.auto_awesome),
+            label: Text(searching ? 'Menyusun rekomendasi…' : 'Cari Rekomendasi Terbaik'),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _filterPanel() {
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          InkWell(
+            onTap: _toggleFilters,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(
+                children: [
+                  const Icon(Icons.tune, color: AppColors.tealDark),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          filtersExpanded ? 'Filter rekomendasi' : 'Filter diminimalkan',
+                          style: const TextStyle(fontWeight: FontWeight.w900),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          filtersExpanded
+                              ? 'Atur kebutuhan, lokasi, dan prioritas pencarian.'
+                              : _filterSummary(),
+                          maxLines: filtersExpanded ? 2 : 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12, color: AppColors.inkSoft),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  TextButton.icon(
+                    onPressed: _toggleFilters,
+                    icon: Icon(filtersExpanded ? Icons.expand_less : Icons.expand_more),
+                    label: Text(filtersExpanded ? 'Tutup' : 'Buka'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          AnimatedCrossFade(
+            duration: const Duration(milliseconds: 280),
+            firstCurve: Curves.easeOutCubic,
+            secondCurve: Curves.easeOutCubic,
+            sizeCurve: Curves.easeOutCubic,
+            crossFadeState: filtersExpanded ? CrossFadeState.showFirst : CrossFadeState.showSecond,
+            firstChild: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
+              child: _filterForm(),
+            ),
+            secondChild: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  results.isNotEmpty
+                      ? '${results.length} hasil siap dilihat di bawah. Tekan “Buka” untuk mengubah filter.'
+                      : 'Tekan “Buka” untuk menampilkan kembali filter.',
+                  style: const TextStyle(fontSize: 12, color: AppColors.inkSoft),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Pencarian Rekomendasi')),
       body: ListView(
+        controller: _scrollController,
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
         children: [
           const SectionTitle(
@@ -276,88 +515,42 @@ class _RecommendationScreenState extends State<RecommendationScreen> {
             title: 'Temukan rekomendasi berdasarkan kebutuhan Anda.',
           ),
           const SizedBox(height: 14),
-          DropdownButtonFormField<String>(
-            initialValue: category,
-            decoration: const InputDecoration(labelText: 'Kategori'),
-            items: categories.entries.map((e) => DropdownMenuItem(value: e.key, child: Text(e.value))).toList(),
-            onChanged: searching ? null : (v) { if (v != null && v != category) changeCategory(v); },
+          KeyedSubtree(key: _filterPanelKey, child: _filterPanel()),
+          const SizedBox(height: 20),
+          const SectionTitle(
+              eyebrow: 'HASIL REKOMENDASI',
+            title: 'Ranking berdasarkan preferensi Anda',
           ),
-          const SizedBox(height: 10),
-          TextField(controller: keyword, decoration: const InputDecoration(labelText: 'Kata kunci', hintText: 'Contoh: pantai, seafood, keluarga')),
-          const SizedBox(height: 16),
-          const Text('Lokasi dan batas pencarian', style: TextStyle(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 8),
-          Row(children: [
-            Expanded(child: TextField(controller: latitude, keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true), decoration: const InputDecoration(labelText: 'Latitude'))),
-            const SizedBox(width: 8),
-            Expanded(child: TextField(controller: longitude, keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true), decoration: const InputDecoration(labelText: 'Longitude'))),
-          ]),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: locating ? null : detectLocation,
-            icon: locating ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.my_location),
-            label: const Text('Gunakan Lokasi Saya'),
-          ),
-          if (locationMessage != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(locationMessage!, style: const TextStyle(fontSize: 12, color: AppColors.inkSoft))),
-          const SizedBox(height: 8),
-          Row(children: [
-            Expanded(child: TextField(controller: maxDistance, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Jarak maks. (km)'))),
-            const SizedBox(width: 8),
-            Expanded(child: TextField(controller: maxBudget, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Budget maks. (Rp)'))),
-          ]),
-          const SizedBox(height: 18),
-          const Text('Kebutuhan khusus', style: TextStyle(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 6),
-          requirementsSection(),
-          const SizedBox(height: 18),
-          const Text('Prioritas penilaian', style: TextStyle(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 6),
-          if (loadingCriteria)
-            loadingView()
-          else
-            ...criteria.map((x) {
-              final c = Map<String, dynamic>.from(x as Map);
-              final code = '${c['code']}';
-              final value = priorities[code] ?? 3;
-              return Card(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      Expanded(child: Text('${c['label'] ?? code}', style: const TextStyle(fontWeight: FontWeight.w800))),
-                      Text('${value.round()}/5', style: const TextStyle(color: AppColors.tealDark, fontWeight: FontWeight.w800)),
-                    ]),
-                    Text(c['type'] == 'cost' ? 'Cost, nilai lebih kecil lebih baik' : 'Benefit, nilai lebih besar lebih baik', style: const TextStyle(fontSize: 11, color: AppColors.inkSoft)),
-                    Slider(value: value, min: 1, max: 5, divisions: 4, onChanged: (v) => setState(() => priorities[code] = v)),
-                    if ('${c['description'] ?? ''}'.isNotEmpty) Text('${c['description']}', style: const TextStyle(fontSize: 12, color: AppColors.inkSoft)),
-                  ]),
-                ),
-              );
-            }),
-          if (error != null) Padding(padding: const EdgeInsets.only(top: 10), child: errorView(error!, retry: loadCriteria)),
-          const SizedBox(height: 12),
-          ElevatedButton.icon(
-            onPressed: searching || loadingCriteria || criteria.isEmpty ? null : runSearch,
-            icon: searching ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.auto_awesome),
-            label: Text(searching ? 'Menyusun rekomendasi…' : 'Cari Rekomendasi Terbaik'),
-          ),
-          const SizedBox(height: 24),
-          const SectionTitle(eyebrow: 'HASIL REKOMENDASI', title: 'Ranking berdasarkan preferensi Anda'),
-          if (meta != null) Padding(
-            padding: const EdgeInsets.only(top: 5),
-            child: Text('${meta!['totalMatched'] ?? results.length} dari ${meta!['totalCandidates'] ?? results.length} alternatif lolos filter.', style: const TextStyle(color: AppColors.inkSoft)),
-          ),
+          if (meta != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 5),
+              child: Text(
+                '${meta!['totalMatched'] ?? results.length} dari ${meta!['totalCandidates'] ?? results.length} alternatif lolos filter.',
+                style: const TextStyle(color: AppColors.inkSoft),
+              ),
+            ),
           const SizedBox(height: 10),
           if (!hasSearched)
-            const EmptyState(icon: Icons.star_outline, title: 'Belum ada hasil', message: 'Lengkapi kebutuhan Anda lalu jalankan pencarian.')
-          else if (!searching && results.isEmpty && error == null)
-            const EmptyState(icon: Icons.search_off, title: 'Belum ada alternatif yang cocok', message: 'Naikkan batas budget atau jarak, atau kurangi kebutuhan wajib.')
+            const EmptyState(
+              icon: Icons.star_outline,
+              title: 'Belum ada hasil',
+              message: 'Lengkapi kebutuhan Anda lalu jalankan pencarian.',
+            )
+          else if (searching)
+            loadingView()
+          else if (results.isEmpty && error == null)
+            const EmptyState(
+              icon: Icons.search_off,
+              title: 'Belum ada alternatif yang cocok',
+              message: 'Naikkan batas budget atau jarak, atau kurangi kebutuhan wajib.',
+            )
           else
             ...results.map((x) => _RecommendationCard(category: category, item: Map<String, dynamic>.from(x as Map))),
         ],
       ),
     );
   }
+
 }
 
 class _RecommendationCard extends StatelessWidget {
@@ -384,7 +577,7 @@ class _RecommendationCard extends StatelessWidget {
           ),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (image.isNotEmpty) Image.network(image, height: 150, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+          if (image.isNotEmpty) ResilientNetworkImage(image, height: 150, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
           Padding(
             padding: const EdgeInsets.all(14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

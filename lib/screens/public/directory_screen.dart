@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/resilient_network_image.dart';
 import '../../core/api_client.dart';
 import '../../core/app_theme.dart';
 import '../common/ui_helpers.dart';
@@ -45,7 +46,7 @@ class _DirectoryCard extends StatelessWidget {
                 height: 74,
                 child: u.isEmpty
                     ? Container(color: AppColors.paperBlue, child: const Icon(Icons.storefront_outlined))
-                    : Image.network(u, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: AppColors.paperBlue, child: const Icon(Icons.storefront_outlined))),
+                    : ResilientNetworkImage(u, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: AppColors.paperBlue, child: const Icon(Icons.storefront_outlined))),
               ),
             ),
             const SizedBox(width: 12),

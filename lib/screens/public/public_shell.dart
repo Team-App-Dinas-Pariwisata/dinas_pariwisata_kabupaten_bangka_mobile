@@ -1,4 +1,7 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import '../../core/resilient_network_image.dart';
 import '../../core/api_client.dart';
 import '../../core/app_config.dart';
 import '../../core/app_theme.dart';
@@ -20,6 +23,81 @@ class PublicShell extends StatefulWidget {
 
 class _PublicShellState extends State<PublicShell> {
   int index = 0;
+  int unreadChatCount = 0;
+  bool _chatPollInFlight = false;
+  Timer? _chatPollTimer;
+  final _chatStorage = const FlutterSecureStorage();
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshUnreadChat();
+    _chatPollTimer = Timer.periodic(
+      const Duration(seconds: 5),
+      (_) => _refreshUnreadChat(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _chatPollTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _refreshUnreadChat() async {
+    if (_chatPollInFlight) return;
+    _chatPollInFlight = true;
+    try {
+      final guestId = await _chatStorage.read(key: 'guest_chat_id');
+      if (guestId == null ||
+          !RegExp(r'^[a-zA-Z0-9_-]{20,80}$').hasMatch(guestId)) {
+        if (mounted && unreadChatCount != 0) {
+          setState(() => unreadChatCount = 0);
+        }
+        return;
+      }
+
+      final response = await ApiClient.instance.get(
+        '/api/chat/guest',
+        query: {'guest_id': guestId},
+      );
+      final messages = (response['data'] as Map?)?['messages'] as List? ?? [];
+      final seenText = await _chatStorage.read(key: 'guest_chat_last_seen_id');
+      final lastSeenId = int.tryParse(seenText ?? '') ?? 0;
+
+      final unread = messages.where((raw) {
+        final message = Map<String, dynamic>.from(raw as Map);
+        final id = int.tryParse('${message['id'] ?? 0}') ?? 0;
+        return '${message['sender_type']}' == 'staff' && id > lastSeenId;
+      }).length;
+
+      if (mounted && unread != unreadChatCount) {
+        setState(() => unreadChatCount = unread);
+      }
+    } catch (_) {
+      // Counter tidak boleh mengganggu halaman utama jika jaringan sedang bermasalah.
+    } finally {
+      _chatPollInFlight = false;
+    }
+  }
+
+  Future<void> _openSupport() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const SupportScreen()),
+    );
+    await _refreshUnreadChat();
+  }
+
+  Widget _chatIconWithBadge() {
+    final icon = const Icon(Icons.chat_bubble_outline);
+    if (unreadChatCount <= 0) return icon;
+    return Badge(
+      label: Text(unreadChatCount > 99 ? '99+' : '$unreadChatCount'),
+      child: icon,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final pages = <Widget>[
@@ -28,7 +106,7 @@ class _PublicShellState extends State<PublicShell> {
       const DirectoryScreen(),
       const PublicInfoHubScreen(),
       const TrashDetectionScreen(),
-      PublicAccountScreen(session: widget.session),
+      PublicAccountScreen(session: widget.session, unreadChatCount: unreadChatCount, onOpenSupport: _openSupport),
     ];
     return Scaffold(
       body: IndexedStack(index: index, children: pages),
@@ -46,8 +124,8 @@ class _PublicShellState extends State<PublicShell> {
       ),
       floatingActionButton: index == 5 ? null : FloatingActionButton.small(
         heroTag: 'support-public',
-        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SupportScreen())),
-        child: const Icon(Icons.chat_bubble_outline),
+        onPressed: _openSupport,
+        child: _chatIconWithBadge(),
       ),
     );
   }
@@ -66,7 +144,7 @@ class _HomePublicScreenState extends State<HomePublicScreen> {
   String? error;
   List<dynamic> news = [];
   List<dynamic> events = [];
-  List<dynamic> featured = [];
+  List<dynamic> approved = [];
 
   @override
   void initState() { super.initState(); load(); }
@@ -77,13 +155,13 @@ class _HomePublicScreenState extends State<HomePublicScreen> {
       final results = await Future.wait([
         ApiClient.instance.get('/api/public/berita'),
         ApiClient.instance.get('/api/public/acara'),
-        ApiClient.instance.get('/api/public/direktori', query: {'type':'ekraf','unggulan':'1','limit':'6'}),
+        ApiClient.instance.get('/api/public/direktori', query: {'limit':'2000'}),
       ]);
       if (!mounted) return;
       setState(() {
         news = (results[0]['data'] as List? ?? []);
         events = (results[1]['data'] as List? ?? []);
-        featured = (results[2]['data'] as List? ?? []);
+        approved = (results[2]['data'] as List? ?? []);
       });
     } catch (e) { if (mounted) setState(() => error = e.toString()); }
     finally { if (mounted) setState(() => loading = false); }
@@ -114,10 +192,10 @@ class _HomePublicScreenState extends State<HomePublicScreen> {
             ],
           ),
           const SizedBox(height: 24),
-          SectionTitle(eyebrow: 'EKRAF UNGGULAN', title: 'Pelaku kreatif terverifikasi', trailing: TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DirectoryScreen(standalone:true))), child: const Text('Lihat semua'))),
+          SectionTitle(eyebrow: 'PENGAJU DISETUJUI', title: 'Direktori terverifikasi', trailing: TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DirectoryScreen(standalone:true))), child: const Text('Buka direktori'))),
           const SizedBox(height: 10),
-          if (featured.isEmpty) const EmptyState(icon: Icons.storefront_outlined, title:'Belum ada data unggulan', message:'Data pelaku ekonomi kreatif akan tampil setelah diverifikasi.')
-          else SizedBox(height: 188, child: ListView.separated(scrollDirection: Axis.horizontal, itemCount: featured.length, separatorBuilder: (_,__) => const SizedBox(width:10), itemBuilder: (_,i) => _FeatureCard(item: Map<String,dynamic>.from(featured[i] as Map)))),
+          if (approved.isEmpty) const EmptyState(icon: Icons.verified_outlined, title:'Belum ada pengajuan disetujui', message:'Pelaku Ekraf, SDM Pariwisata, dan Komunitas akan tampil setelah disetujui petugas dan memenuhi syarat publikasi.')
+          else SizedBox(height: 188, child: ListView.separated(scrollDirection: Axis.horizontal, itemCount: approved.length, separatorBuilder: (_,__) => const SizedBox(width:10), itemBuilder: (_,i) => _FeatureCard(item: Map<String,dynamic>.from(approved[i] as Map)))),
           const SizedBox(height: 24),
           SectionTitle(eyebrow:'BERITA TERBARU', title:'Informasi dari Kabupaten Bangka', trailing: TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ContentListScreen(type:'news'))), child: const Text('Lihat semua'))),
           const SizedBox(height: 10),
@@ -162,9 +240,19 @@ class _Quick extends StatelessWidget {
 class _FeatureCard extends StatelessWidget {
   final Map<String,dynamic> item; const _FeatureCard({required this.item});
   @override Widget build(BuildContext context) { final image=absoluteUrl('${item['image']??''}'); return SizedBox(width:220,child:Card(clipBehavior:Clip.antiAlias,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    SizedBox(height:94,width:double.infinity,child:image.isEmpty?Container(color:AppColors.paperBlue,child:const Icon(Icons.storefront,size:36)):Image.network(image,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Container(color:AppColors.paperBlue,child:const Icon(Icons.storefront)))),
-    Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('${item['title']??'-'}',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w800)),const SizedBox(height:4),Text('${item['category']??item['subtitle']??''}',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:12,color:AppColors.inkSoft)),const SizedBox(height:4),Text('${item['location']??''}',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11,color:AppColors.inkSoft))]))
+    SizedBox(height:94,width:double.infinity,child:image.isEmpty?Container(color:AppColors.paperBlue,child:const Icon(Icons.storefront,size:36)):ResilientNetworkImage(image,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Container(color:AppColors.paperBlue,child:const Icon(Icons.storefront)))),
+    Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('${item['title']??'-'}',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w800)),const SizedBox(height:4),Text(_directoryTypeLabel('${item['type']??''}', '${item['category']??item['subtitle']??''}'),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:12,color:AppColors.inkSoft)),const SizedBox(height:4),Text('${item['location']??''}',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11,color:AppColors.inkSoft))]))
   ]))); }
+}
+
+String _directoryTypeLabel(String type, String detail) {
+  final label = type == 'sdm'
+      ? 'SDM Pariwisata'
+      : type == 'komunitas'
+          ? 'Komunitas / Asosiasi'
+          : 'Pelaku Ekraf';
+  final d = detail.trim();
+  return d.isEmpty ? label : '$label • $d';
 }
 
 class _NewsRow extends StatelessWidget { final Map<String,dynamic> item; const _NewsRow({required this.item});
@@ -172,14 +260,22 @@ class _NewsRow extends StatelessWidget { final Map<String,dynamic> item; const _
 class _EventRow extends StatelessWidget { final Map<String,dynamic> item; const _EventRow({required this.item});
   @override Widget build(BuildContext context)=>Card(child:ListTile(contentPadding:const EdgeInsets.all(12),leading:_Thumb(url:'${item['foto_utama']??''}',icon:Icons.event),title:Text('${item['nama_acara']??'-'}',maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w700)),subtitle:Text('${displayDate(item['tanggal_mulai'])} • ${item['nama_lokasi']??item['jenis_pelaksanaan']??''}',maxLines:1),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>ContentDetailScreen(type:'event',slug:'${item['slug']??''}'))))); }
 class _Thumb extends StatelessWidget { final String url; final IconData icon; const _Thumb({required this.url,required this.icon});
-  @override Widget build(BuildContext context){final u=absoluteUrl(url);return ClipRRect(borderRadius:BorderRadius.circular(10),child:SizedBox(width:62,height:62,child:u.isEmpty?Container(color:AppColors.paperBlue,child:Icon(icon)):Image.network(u,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Container(color:AppColors.paperBlue,child:Icon(icon)))));}}
+  @override Widget build(BuildContext context){final u=absoluteUrl(url);return ClipRRect(borderRadius:BorderRadius.circular(10),child:SizedBox(width:62,height:62,child:u.isEmpty?Container(color:AppColors.paperBlue,child:Icon(icon)):ResilientNetworkImage(u,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Container(color:AppColors.paperBlue,child:Icon(icon)))));}}
 
 class PublicAccountScreen extends StatelessWidget {
-  final SessionController session; const PublicAccountScreen({super.key, required this.session});
+  final SessionController session;
+  final int unreadChatCount;
+  final Future<void> Function() onOpenSupport;
+  const PublicAccountScreen({
+    super.key,
+    required this.session,
+    required this.unreadChatCount,
+    required this.onOpenSupport,
+  });
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Akun')),body:ListView(padding:const EdgeInsets.all(16),children:[
     Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(color:AppColors.portalNavy,borderRadius:BorderRadius.circular(24)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Icon(Icons.account_circle_outlined,color:Colors.white,size:46),const SizedBox(height:12),const Text('Masuk ke SI PARIK BANGKA',style:TextStyle(color:Colors.white,fontSize:24,fontWeight:FontWeight.w800)),const SizedBox(height:8),const Text('Petugas mengelola data dan verifikasi. Masyarakat memakai akun Google untuk membuat serta memantau pengajuan.',style:TextStyle(color:Colors.white70,height:1.4)),const SizedBox(height:16),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>StaffLoginScreen(session:session))),icon:const Icon(Icons.badge_outlined),label:const Text('Masuk Petugas / Admin'),style:FilledButton.styleFrom(backgroundColor:AppColors.teal))),const SizedBox(height:8),SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>ApplicantLoginScreen(session:session))),icon:const Icon(Icons.login,color:Colors.white),label:const Text('Masuk sebagai Pengaju',style:TextStyle(color:Colors.white)),style:OutlinedButton.styleFrom(side:const BorderSide(color:Colors.white54))))])),
     const SizedBox(height:16),
-    Card(child:Column(children:[ListTile(leading:const Icon(Icons.support_agent),title:const Text('Pojok Bincang'),subtitle:const Text('Chat dengan petugas atau asisten AI'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const SupportScreen()))),const Divider(height:1),ListTile(leading:const Icon(Icons.info_outline),title:const Text('Tentang aplikasi'),subtitle:Text('${AppConfig.appName} • ${AppConfig.regionName}'))])),
+    Card(child:Column(children:[ListTile(leading:unreadChatCount > 0 ? Badge(label:Text(unreadChatCount > 99 ? '99+' : '$unreadChatCount'),child:const Icon(Icons.support_agent)) : const Icon(Icons.support_agent),title:const Text('Pojok Bincang'),subtitle:const Text('Chat dengan petugas atau asisten AI'),trailing:const Icon(Icons.chevron_right),onTap:onOpenSupport),const Divider(height:1),ListTile(leading:const Icon(Icons.info_outline),title:const Text('Tentang aplikasi'),subtitle:Text('${AppConfig.appName} • ${AppConfig.regionName}'))])),
   ]));
 }
 
