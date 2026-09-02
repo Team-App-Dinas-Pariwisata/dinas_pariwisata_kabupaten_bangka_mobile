@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../core/api_client.dart';
 import '../../core/app_theme.dart';
 import '../common/ui_helpers.dart';
@@ -56,6 +57,7 @@ class _SubmissionManagerScreenState extends State<SubmissionManagerScreen>
 
 class _SubmissionList extends StatefulWidget {
   final String type;
+
   const _SubmissionList({required this.type});
 
   @override
@@ -68,6 +70,7 @@ class _SubmissionListState extends State<_SubmissionList> {
   String search = '';
   List<dynamic> all = [];
   dynamic deletingId;
+  String? processingAction;
 
   @override
   void initState() {
@@ -76,16 +79,20 @@ class _SubmissionListState extends State<_SubmissionList> {
   }
 
   Future<void> load() async {
+    if (!mounted) return;
     setState(() {
       loading = true;
       error = null;
     });
+
     try {
       final response = await ApiClient.instance.get(
         '/api/submissions',
         query: {'type': widget.type},
       );
-      if (mounted) setState(() => all = response['data'] as List? ?? []);
+      if (mounted) {
+        setState(() => all = response['data'] as List? ?? []);
+      }
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
     } finally {
@@ -111,12 +118,28 @@ class _SubmissionListState extends State<_SubmissionList> {
     return '${item['kategori'] ?? ''} • ${item['kecamatan_label'] ?? ''}';
   }
 
+  String _actionKey(Map<String, dynamic> item, String action) =>
+      '${item['id']}:$action';
+
+  bool _isProcessing(Map<String, dynamic> item, String action) =>
+      processingAction == _actionKey(item, action);
+
+  bool get _hasProcessingAction => processingAction != null;
+
   Future<void> action(Map<String, dynamic> item, String action) async {
+    if (_hasProcessingAction) return;
+
     String note = '';
     if (action == 'reject') {
-      note = await _noteDialog() ?? '';
+      final result = await _noteDialog();
+      if (!mounted || result == null) return;
+      note = result.trim();
       if (note.isEmpty) return;
     }
+
+    if (!mounted) return;
+    setState(() => processingAction = _actionKey(item, action));
+
     try {
       final response = await ApiClient.instance.patch(
         '/api/submissions',
@@ -127,37 +150,55 @@ class _SubmissionListState extends State<_SubmissionList> {
           'note': note,
         },
       );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${response['message']}')),
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              '${response['message'] ?? (action == 'reject' ? 'Pengajuan berhasil ditolak.' : 'Pengajuan berhasil disetujui.')}',
+            ),
+          ),
         );
-      }
+
       await load();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(e.toString())));
       }
+    } finally {
+      if (mounted) setState(() => processingAction = null);
     }
   }
 
   Future<void> removeSubmission(Map<String, dynamic> item) async {
+    if (_hasProcessingAction || deletingId != null) return;
+
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Hapus pengajuan?'),
-        content: Text('Pengajuan "${title(item)}" akan dihapus permanen dari database MySQL. Foto/dokumen yang dikelola backend juga ikut dibersihkan bila tersedia.'),
+        content: Text(
+          'Pengajuan "${title(item)}" akan dihapus permanen dari database MySQL. Foto/dokumen yang dikelola backend juga ikut dibersihkan bila tersedia.',
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Batal'),
+          ),
           FilledButton.icon(
             style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
             icon: const Icon(Icons.delete_outline),
             label: const Text('Hapus Permanen'),
           ),
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (!mounted || confirmed != true) return;
 
     setState(() => deletingId = item['id']);
     try {
@@ -165,50 +206,45 @@ class _SubmissionListState extends State<_SubmissionList> {
         '/api/mobile/submissions',
         data: {'type': widget.type, 'id': item['id']},
       );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${response['message'] ?? 'Pengajuan berhasil dihapus.'}')),
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              '${response['message'] ?? 'Pengajuan berhasil dihapus.'}',
+            ),
+          ),
         );
-      }
       await load();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(e.toString())));
+      }
     } finally {
       if (mounted) setState(() => deletingId = null);
     }
   }
 
-  Future<String?> _noteDialog() async {
-    final controller = TextEditingController();
-    final result = await showDialog<String>(
+  Future<String?> _noteDialog() {
+    // Controller dikelola oleh state dialog sendiri. Ini mencegah controller
+    // di-dispose ketika route dialog masih menjalankan animasi penutupan,
+    // yang dapat memicu assertion framework/dependents pada debug build.
+    return showDialog<String>(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Alasan penolakan'),
-        content: TextField(
-          controller: controller,
-          maxLines: 4,
-          decoration: const InputDecoration(
-            hintText: 'Tuliskan alasan yang jelas untuk pengaju',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, controller.text.trim()),
-            child: const Text('Tolak Pengajuan'),
-          ),
-        ],
-      ),
+      barrierDismissible: false,
+      builder: (_) => const _RejectReasonDialog(),
     );
-    controller.dispose();
-    return result;
   }
 
   Future<void> feature(Map<String, dynamic> item) async {
+    if (_hasProcessingAction) return;
     final next = '${item['unggulan'] ?? 0}' == '1' ? 0 : 1;
+    if (mounted) setState(() => processingAction = _actionKey(item, 'feature'));
+
     try {
       await ApiClient.instance.patch(
         '/api/submissions',
@@ -222,20 +258,29 @@ class _SubmissionListState extends State<_SubmissionList> {
       await load();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(e.toString())));
       }
+    } finally {
+      if (mounted) setState(() => processingAction = null);
     }
   }
 
   String _pretty(String value) {
     return value
         .split('_')
-        .map((part) => part.isEmpty ? '' : '${part[0].toUpperCase()}${part.substring(1)}')
+        .map(
+          (part) => part.isEmpty
+              ? ''
+              : '${part[0].toUpperCase()}${part.substring(1)}',
+        )
         .join(' ');
   }
 
-  void detailSheet(Map<String, dynamic> item) {
-    showModalBottomSheet(
+  Future<void> detailSheet(Map<String, dynamic> item) async {
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -244,7 +289,7 @@ class _SubmissionListState extends State<_SubmissionList> {
         initialChildSize: .88,
         minChildSize: .55,
         maxChildSize: .96,
-        builder: (context, scrollController) {
+        builder: (sheetContext, scrollController) {
           final visibleEntries = item.entries
               .where(
                 (entry) =>
@@ -253,13 +298,15 @@ class _SubmissionListState extends State<_SubmissionList> {
                     entry.key != 'password',
               )
               .take(60);
+
           return ListView(
             controller: scrollController,
             padding: const EdgeInsets.all(18),
             children: [
               Text(
                 title(item),
-                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
+                style:
+                    const TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
               ),
               const SizedBox(height: 5),
               Row(
@@ -289,7 +336,10 @@ class _SubmissionListState extends State<_SubmissionList> {
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      Text('${entry.value}', style: const TextStyle(height: 1.35)),
+                      Text(
+                        '${entry.value}',
+                        style: const TextStyle(height: 1.35),
+                      ),
                     ],
                   ),
                 ),
@@ -340,6 +390,12 @@ class _SubmissionListState extends State<_SubmissionList> {
             ...items.map((x) {
               final item = Map<String, dynamic>.from(x as Map);
               final status = '${item['status_label'] ?? 'Menunggu'}';
+              final approving = _isProcessing(item, 'approve');
+              final rejecting = _isProcessing(item, 'reject');
+              final featuring = _isProcessing(item, 'feature');
+              final deleting = deletingId == item['id'];
+              final disabled = _hasProcessingAction || deletingId != null;
+
               return Card(
                 child: Padding(
                   padding: const EdgeInsets.all(13),
@@ -351,17 +407,26 @@ class _SubmissionListState extends State<_SubmissionList> {
                           Expanded(
                             child: Text(
                               title(item),
-                              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                           ),
                           StatusPill(status),
                         ],
                       ),
                       const SizedBox(height: 4),
-                      Text(detail(item), style: const TextStyle(color: AppColors.inkSoft)),
+                      Text(
+                        detail(item),
+                        style: const TextStyle(color: AppColors.inkSoft),
+                      ),
                       Text(
                         '${item['no_registrasi'] ?? '-'} • ${displayDate(item['created_at'])}',
-                        style: const TextStyle(fontSize: 11, color: AppColors.inkSoft),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.inkSoft,
+                        ),
                       ),
                       const SizedBox(height: 10),
                       Wrap(
@@ -369,40 +434,82 @@ class _SubmissionListState extends State<_SubmissionList> {
                         runSpacing: 7,
                         children: [
                           OutlinedButton.icon(
-                            onPressed: () => detailSheet(item),
-                            icon: const Icon(Icons.visibility_outlined, size: 17),
+                            onPressed: disabled ? null : () => detailSheet(item),
+                            icon:
+                                const Icon(Icons.visibility_outlined, size: 17),
                             label: const Text('Detail'),
                           ),
                           if (status != 'Disetujui')
                             FilledButton.icon(
-                              onPressed: () => action(item, 'approve'),
-                              icon: const Icon(Icons.check, size: 17),
-                              label: const Text('Setujui'),
+                              onPressed: disabled
+                                  ? null
+                                  : () => action(item, 'approve'),
+                              icon: approving
+                                  ? const SizedBox(
+                                      width: 17,
+                                      height: 17,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : const Icon(Icons.check, size: 17),
+                              label:
+                                  Text(approving ? 'Memproses…' : 'Setujui'),
                             ),
                           if (status != 'Ditolak')
                             OutlinedButton.icon(
-                              onPressed: () => action(item, 'reject'),
-                              icon: const Icon(Icons.close, size: 17),
-                              label: const Text('Tolak'),
+                              onPressed: disabled
+                                  ? null
+                                  : () => action(item, 'reject'),
+                              icon: rejecting
+                                  ? const SizedBox(
+                                      width: 17,
+                                      height: 17,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(Icons.close, size: 17),
+                              label: Text(rejecting ? 'Memproses…' : 'Tolak'),
                             ),
                           if (widget.type == 'ekraf' && status == 'Disetujui')
                             IconButton.filledTonal(
-                              onPressed: () => feature(item),
+                              onPressed:
+                                  disabled ? null : () => feature(item),
                               tooltip: 'Ubah unggulan',
-                              icon: Icon(
-                                '${item['unggulan'] ?? 0}' == '1' ? Icons.star : Icons.star_border,
-                              ),
+                              icon: featuring
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : Icon(
+                                      '${item['unggulan'] ?? 0}' == '1'
+                                          ? Icons.star
+                                          : Icons.star_border,
+                                    ),
                             ),
                           OutlinedButton.icon(
                             style: OutlinedButton.styleFrom(
                               foregroundColor: Colors.red.shade700,
                               side: BorderSide(color: Colors.red.shade200),
                             ),
-                            onPressed: deletingId == item['id'] ? null : () => removeSubmission(item),
-                            icon: deletingId == item['id']
-                                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                            onPressed: disabled
+                                ? null
+                                : () => removeSubmission(item),
+                            icon: deleting
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
                                 : const Icon(Icons.delete_outline, size: 17),
-                            label: Text(deletingId == item['id'] ? 'Menghapus…' : 'Hapus'),
+                            label: Text(deleting ? 'Menghapus…' : 'Hapus'),
                           ),
                         ],
                       ),
@@ -413,6 +520,67 @@ class _SubmissionListState extends State<_SubmissionList> {
             }),
         ],
       ),
+    );
+  }
+}
+
+class _RejectReasonDialog extends StatefulWidget {
+  const _RejectReasonDialog();
+
+  @override
+  State<_RejectReasonDialog> createState() => _RejectReasonDialogState();
+}
+
+class _RejectReasonDialogState extends State<_RejectReasonDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    FocusScope.of(context).unfocus();
+    Navigator.of(context).pop(_controller.text.trim());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Alasan penolakan'),
+      content: Form(
+        key: _formKey,
+        child: TextFormField(
+          controller: _controller,
+          autofocus: true,
+          minLines: 3,
+          maxLines: 5,
+          textInputAction: TextInputAction.newline,
+          decoration: const InputDecoration(
+            labelText: 'Alasan penolakan *',
+            hintText: 'Tuliskan alasan yang jelas untuk pengaju',
+          ),
+          validator: (value) {
+            if (value == null || value.trim().isEmpty) {
+              return 'Alasan penolakan wajib diisi.';
+            }
+            return null;
+          },
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          child: const Text('Tolak Pengajuan'),
+        ),
+      ],
     );
   }
 }

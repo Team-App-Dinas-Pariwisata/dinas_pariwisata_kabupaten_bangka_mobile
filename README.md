@@ -198,7 +198,7 @@ Contoh:
 
 ```env
 API_BASE_URL=http://10.0.2.2:3000
-GOOGLE_SERVER_CLIENT_ID=YOUR_GOOGLE_WEB_CLIENT_ID
+GOOGLE_CLIENT_ID=YOUR_GOOGLE_WEB_CLIENT_ID
 ```
 
 Setelah mengubah `.env`, jalankan:
@@ -242,7 +242,7 @@ flutter run
 
 ## Google Sign-In untuk Pengaju
 
-Backend mobile memvalidasi Google ID token lalu menghubungkannya dengan tabel `pengguna` yang sama. Isi `GOOGLE_SERVER_CLIENT_ID` pada `.env` dengan Web OAuth Client ID yang sama dengan `GOOGLE_CLIENT_ID` backend.
+Backend mobile memvalidasi Google ID token lalu menghubungkannya dengan tabel `pengguna` yang sama. Isi `GOOGLE_CLIENT_ID` pada `.env` dengan Web OAuth Client ID yang sama dengan `GOOGLE_CLIENT_ID` backend.
 
 Package name Android yang dibuat script setup:
 

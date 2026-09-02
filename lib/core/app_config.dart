@@ -9,7 +9,7 @@ class AppConfig {
   }
 
   static String get googleServerClientId =>
-      dotenv.env['GOOGLE_SERVER_CLIENT_ID']?.trim() ?? '';
+      dotenv.env['GOOGLE_CLIENT_ID']?.trim() ?? '';
 
   static const String appName = 'SI PARIK BANGKA';
   static const String regionName = 'Kabupaten Bangka';

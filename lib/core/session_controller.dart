@@ -60,7 +60,7 @@ class SessionController extends ChangeNotifier {
     notifyListeners();
     try {
       if (AppConfig.googleServerClientId.isEmpty) {
-        throw ApiException('GOOGLE_SERVER_CLIENT_ID belum diisi. Isi nilainya pada file .env di root project Flutter.');
+        throw ApiException('GOOGLE_CLIENT_ID belum diisi. Isi nilainya pada file .env di root project Flutter.');
       }
       final signIn = GoogleSignIn.instance;
       if (!_googleInitialized) {
