@@ -1,13 +1,3 @@
-anorganik_botol
-anorganik_gelas
-anorganik_kaleng
-anorganik_kresek
-anorganik_mouse
-anorganik_plastik
-anorganik_segel
-anorganik_tisu
-anorganik_tutup_galon
-b3_baterai
-b3_masker
-b3_parfum
-organik_ikan
+Anorganik
+B3
+Organik

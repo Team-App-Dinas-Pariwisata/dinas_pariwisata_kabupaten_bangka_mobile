@@ -492,26 +492,37 @@ class _ApplicantSubmissionFormState extends State<ApplicantSubmissionForm> {
   }
 
   Future<void> pick(FormFieldConfig f) async {
-    final chosen = await FilePicker.pickFiles(
-      type: f.fileKind == 'image' ? FileType.image : FileType.custom,
-      allowedExtensions:
-          f.fileKind == 'image' ? null : ['pdf', 'jpg', 'jpeg', 'png'],
-      allowMultiple: false,
-    );
-    if (chosen.isEmpty) return;
+  final chosen = await FilePicker.pickFiles(
+    type: f.fileKind == 'image' ? FileType.image : FileType.custom,
+    allowedExtensions:
+        f.fileKind == 'image' ? null : ['pdf', 'jpg', 'jpeg', 'png'],
+    allowMultiple: false,
+  );
 
-    final file = chosen.first;
-    final size = file.size;
+  if (chosen.isEmpty) return;
+
+  final file = chosen.first;
+
+  final path = file.path;
+  if (path != null) {
+    final size = File(path).lengthSync();
+
     if (size > 5 * 1024 * 1024) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Ukuran file maksimal 5 MB.')),
+          const SnackBar(
+            content: Text('Ukuran file maksimal 5 MB.'),
+          ),
         );
       }
       return;
     }
-    if (mounted) setState(() => files[f.key] = file);
   }
+
+  if (mounted) {
+    setState(() => files[f.key] = file);
+  }
+}
 
   String? validationMessage(FormFieldConfig f) {
     if (f.required) {

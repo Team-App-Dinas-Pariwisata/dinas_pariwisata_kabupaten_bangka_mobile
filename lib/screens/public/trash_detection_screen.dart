@@ -42,7 +42,7 @@ class _TrashDetectionScreenState extends State<TrashDetectionScreen> {
   String? _dataError;
 
   static const int inputSize = 640;
-  static const int numClasses = 13;
+  static const int numClasses = 3;
   static const double confThreshold = 0.4;
   static const double iouThreshold = 0.5;
 
@@ -74,16 +74,26 @@ class _TrashDetectionScreenState extends State<TrashDetectionScreen> {
 
   Future<void> _loadModelAndLabels() async {
     try {
-      _interpreter = await Interpreter.fromAsset('assets/models/sampah.tflite');
+      _interpreter = await Interpreter.fromAsset(
+        'assets/models/model_sampah.tflite',
+      );
+      final input = _interpreter!.getInputTensor(0);
+      final output = _interpreter!.getOutputTensor(0);
+      debugPrint("INPUT ${input.shape} ${input.type}");
+      debugPrint("OUTPUT ${output.shape} ${output.type}");
+
       if (!mounted) return;
-      final data = await DefaultAssetBundle.of(context).loadString('assets/models/labels.txt');
+      final data = await DefaultAssetBundle.of(
+        context,
+      ).loadString('assets/models/labels.txt');
       labels = data
           .split('\n')
           .map((e) => e.trim())
           .where((e) => e.isNotEmpty)
           .toList();
     } catch (e) {
-      if (mounted) setState(() => _dataError = 'Model deteksi belum dapat dimuat: $e');
+      if (mounted)
+        setState(() => _dataError = 'Model deteksi belum dapat dimuat: $e');
     }
   }
 
@@ -92,10 +102,12 @@ class _TrashDetectionScreenState extends State<TrashDetectionScreen> {
     try {
       const kinds = ['tempat-wisata', 'kuliner', 'hotel', 'satwa-endemik'];
       final responses = await Future.wait(
-        kinds.map((kind) => ApiClient.instance.get(
-              '/api/mobile/public/tourism',
-              query: {'kind': kind, 'page': 1, 'pageSize': 500},
-            )),
+        kinds.map(
+          (kind) => ApiClient.instance.get(
+            '/api/mobile/public/tourism',
+            query: {'kind': kind, 'page': 1, 'pageSize': 500},
+          ),
+        ),
       );
       for (var i = 0; i < responses.length; i++) {
         final payload = responses[i];
@@ -106,8 +118,12 @@ class _TrashDetectionScreenState extends State<TrashDetectionScreen> {
         for (final raw in rows) {
           if (raw is! Map) continue;
           final item = Map<String, dynamic>.from(raw);
-          final lat = double.tryParse('${item['latitude'] ?? item['lat'] ?? ''}');
-          final lon = double.tryParse('${item['longitude'] ?? item['lng'] ?? item['lon'] ?? ''}');
+          final lat = double.tryParse(
+            '${item['latitude'] ?? item['lat'] ?? ''}',
+          );
+          final lon = double.tryParse(
+            '${item['longitude'] ?? item['lng'] ?? item['lon'] ?? ''}',
+          );
           found.add(
             LocationOption(
               id: '${item['id'] ?? ''}',
@@ -120,10 +136,16 @@ class _TrashDetectionScreenState extends State<TrashDetectionScreen> {
           );
         }
       }
-      found.sort((a, b) => a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()));
+      found.sort(
+        (a, b) =>
+            a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()),
+      );
       if (mounted) setState(() => _locations = found);
     } catch (e) {
-      if (mounted) setState(() => _dataError = 'Daftar lokasi database belum dapat dimuat: $e');
+      if (mounted)
+        setState(
+          () => _dataError = 'Daftar lokasi database belum dapat dimuat: $e',
+        );
     }
   }
 
@@ -141,18 +163,24 @@ class _TrashDetectionScreenState extends State<TrashDetectionScreen> {
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
       }
-      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
         throw Exception('Izin lokasi belum diberikan.');
       }
 
       final position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+        ),
       );
       if (!mounted) return;
       setState(() => _position = position);
       _selectNearestLocation();
     } catch (e) {
-      if (mounted) setState(() => _locationError = e.toString().replaceFirst('Exception: ', ''));
+      if (mounted)
+        setState(
+          () => _locationError = e.toString().replaceFirst('Exception: ', ''),
+        );
     } finally {
       if (mounted) setState(() => _locating = false);
     }
@@ -215,63 +243,109 @@ class _TrashDetectionScreenState extends State<TrashDetectionScreen> {
 
   Float32List _preprocess(File imageFile) {
     final image = img.decodeImage(imageFile.readAsBytesSync());
-    if (image == null) throw Exception('Format gambar tidak didukung.');
+
+    if (image == null) {
+      throw Exception('Format gambar tidak didukung.');
+    }
+
     final resized = img.copyResize(image, width: inputSize, height: inputSize);
-    final input = Float32List(inputSize * inputSize * 3);
-    var index = 0;
-    for (var y = 0; y < inputSize; y++) {
-      for (var x = 0; x < inputSize; x++) {
+
+    // MODEL INPUT:
+    // [1,3,640,640]
+    //
+    // Channel order:
+    // RRRRR...
+    // GGGGG...
+    // BBBBB...
+
+    final input = Float32List(3 * inputSize * inputSize);
+
+    int index = 0;
+
+    // RED CHANNEL
+    for (int y = 0; y < inputSize; y++) {
+      for (int x = 0; x < inputSize; x++) {
         final pixel = resized.getPixel(x, y);
+
         input[index++] = pixel.r / 255.0;
+      }
+    }
+
+    // GREEN CHANNEL
+    for (int y = 0; y < inputSize; y++) {
+      for (int x = 0; x < inputSize; x++) {
+        final pixel = resized.getPixel(x, y);
+
         input[index++] = pixel.g / 255.0;
+      }
+    }
+
+    // BLUE CHANNEL
+    for (int y = 0; y < inputSize; y++) {
+      for (int x = 0; x < inputSize; x++) {
+        final pixel = resized.getPixel(x, y);
+
         input[index++] = pixel.b / 255.0;
       }
     }
+
     return input;
   }
 
   void _runModel(File imageFile) {
     final interpreter = _interpreter;
-    if (interpreter == null) throw Exception('Model belum siap.');
+
+    if (interpreter == null) {
+      throw Exception('Model belum siap.');
+    }
 
     final input = _preprocess(imageFile);
+
     final output = List.generate(
       1,
-      (_) => List.generate(17, (_) => List<double>.filled(8400, 0)),
+      (_) => List.generate(7, (_) => List<double>.filled(8400, 0)),
     );
-    interpreter.run(input.reshape([1, inputSize, inputSize, 3]), output);
+
+    interpreter.run(input.reshape([1, 3, inputSize, inputSize]), output);
 
     final results = <Detection>[];
-    for (var i = 0; i < 8400; i++) {
-      var maxScore = 0.0;
-      var classIndex = -1;
-      for (var c = 0; c < numClasses; c++) {
+
+    for (int i = 0; i < 8400; i++) {
+      double maxScore = 0;
+
+      int classIndex = -1;
+
+      for (int c = 0; c < numClasses; c++) {
         final score = output[0][4 + c][i];
+
         if (score > maxScore) {
           maxScore = score;
+
           classIndex = c;
         }
       }
-      if (maxScore <= confThreshold || classIndex < 0) continue;
 
-      var x = output[0][0][i];
-      var y = output[0][1][i];
-      var w = output[0][2][i];
-      var h = output[0][3][i];
-
-      // Mendukung dua varian export YOLO: normalized 0-1 atau koordinat 640px.
-      final looksNormalized = max(max(x.abs(), y.abs()), max(w.abs(), h.abs())) <= 2.0;
-      if (looksNormalized) {
-        x *= originalWidth;
-        y *= originalHeight;
-        w *= originalWidth;
-        h *= originalHeight;
-      } else {
-        x = x / inputSize * originalWidth;
-        y = y / inputSize * originalHeight;
-        w = w / inputSize * originalWidth;
-        h = h / inputSize * originalHeight;
+      if (maxScore < confThreshold || classIndex < 0) {
+        continue;
       }
+
+      double x = output[0][0][i];
+
+      double y = output[0][1][i];
+
+      double w = output[0][2][i];
+
+      double h = output[0][3][i];
+
+      // Model YOLO biasanya output 640 pixel
+
+      x = x / inputSize * originalWidth;
+
+      y = y / inputSize * originalHeight;
+
+      w = w / inputSize * originalWidth;
+
+      h = h / inputSize * originalHeight;
 
       results.add(
         Detection(
@@ -279,12 +353,19 @@ class _TrashDetectionScreenState extends State<TrashDetectionScreen> {
           y: y,
           w: w,
           h: h,
+
           confidence: maxScore,
+
           classIndex: classIndex,
         ),
       );
     }
-    if (mounted) setState(() => detections = _nonMaxSuppression(results));
+
+    if (mounted) {
+      setState(() {
+        detections = _nonMaxSuppression(results);
+      });
+    }
   }
 
   List<Detection> _nonMaxSuppression(List<Detection> boxes) {
@@ -293,7 +374,8 @@ class _TrashDetectionScreenState extends State<TrashDetectionScreen> {
     for (final box in boxes) {
       var keep = true;
       for (final other in selected) {
-        if (box.classIndex == other.classIndex && _iou(box, other) > iouThreshold) {
+        if (box.classIndex == other.classIndex &&
+            _iou(box, other) > iouThreshold) {
           keep = false;
           break;
         }
@@ -329,13 +411,14 @@ class _TrashDetectionScreenState extends State<TrashDetectionScreen> {
     final grouped = <String, Map<String, dynamic>>{};
     for (final detection in detections) {
       final label = _labelFor(detection);
-      final current = grouped[label] ?? <String, dynamic>{
-        'label': label,
-        'count': 0,
-        'maxConfidence': 0.0,
-      };
+      final current =
+          grouped[label] ??
+          <String, dynamic>{'label': label, 'count': 0, 'maxConfidence': 0.0};
       current['count'] = (current['count'] as int) + 1;
-      current['maxConfidence'] = max(current['maxConfidence'] as double, detection.confidence);
+      current['maxConfidence'] = max(
+        current['maxConfidence'] as double,
+        detection.confidence,
+      );
       grouped[label] = current;
     }
     return grouped;
@@ -345,7 +428,8 @@ class _TrashDetectionScreenState extends State<TrashDetectionScreen> {
     final source = _image;
     if (source == null) throw Exception('Gambar deteksi belum tersedia.');
     final decoded = img.decodeImage(await source.readAsBytes());
-    if (decoded == null) throw Exception('Gambar hasil deteksi tidak dapat diproses.');
+    if (decoded == null)
+      throw Exception('Gambar hasil deteksi tidak dapat diproses.');
 
     final boxColor = img.ColorRgb8(30, 92, 122);
     final textColor = img.ColorRgb8(255, 255, 255);
@@ -366,10 +450,14 @@ class _TrashDetectionScreenState extends State<TrashDetectionScreen> {
         thickness: thickness,
       );
 
-      final label = '${_labelFor(detection)} ${(detection.confidence * 100).toStringAsFixed(0)}%';
+      final label =
+          '${_labelFor(detection)} ${(detection.confidence * 100).toStringAsFixed(0)}%';
       final font = decoded.width >= 1000 ? img.arial24 : img.arial14;
       final labelHeight = decoded.width >= 1000 ? 30 : 20;
-      final estimatedWidth = min(decoded.width - x1, max(90, label.length * (decoded.width >= 1000 ? 14 : 9))).toInt();
+      final estimatedWidth = min(
+        decoded.width - x1,
+        max(90, label.length * (decoded.width >= 1000 ? 14 : 9)),
+      ).toInt();
       final labelTop = max(0, y1 - labelHeight).toInt();
       img.fillRect(
         decoded,
@@ -389,7 +477,8 @@ class _TrashDetectionScreenState extends State<TrashDetectionScreen> {
       );
     }
 
-    final path = '${source.parent.path}/si_parik_detection_${DateTime.now().microsecondsSinceEpoch}.jpg';
+    final path =
+        '${source.parent.path}/si_parik_detection_${DateTime.now().microsecondsSinceEpoch}.jpg';
     final output = File(path);
     await output.writeAsBytes(img.encodeJpg(decoded, quality: 92), flush: true);
     return output;
@@ -402,7 +491,9 @@ class _TrashDetectionScreenState extends State<TrashDetectionScreen> {
       return;
     }
     if (_position == null) {
-      _snack('Koordinat belum tersedia. Aktifkan GPS lalu tekan Ambil Ulang Lokasi.');
+      _snack(
+        'Koordinat belum tersedia. Aktifkan GPS lalu tekan Ambil Ulang Lokasi.',
+      );
       return;
     }
     if (_selectedLocation == null) {
@@ -416,15 +507,17 @@ class _TrashDetectionScreenState extends State<TrashDetectionScreen> {
       final primary = _primaryDetection;
       detectionResultFile = await _buildDetectionResultImage();
       final detectionRows = detections
-          .map((d) => {
-                'label': _labelFor(d),
-                'confidence': d.confidence,
-                'class_index': d.classIndex,
-                'x': d.x,
-                'y': d.y,
-                'w': d.w,
-                'h': d.h,
-              })
+          .map(
+            (d) => {
+              'label': _labelFor(d),
+              'confidence': d.confidence,
+              'class_index': d.classIndex,
+              'x': d.x,
+              'y': d.y,
+              'w': d.w,
+              'h': d.h,
+            },
+          )
           .toList();
       final form = FormData.fromMap({
         'nama_pelapor': _name.text.trim(),
@@ -445,7 +538,10 @@ class _TrashDetectionScreenState extends State<TrashDetectionScreen> {
               : detectionResultFile.uri.pathSegments.last,
         ),
       });
-      final response = await ApiClient.instance.multipart('/api/mobile/detections', form);
+      final response = await ApiClient.instance.multipart(
+        '/api/mobile/detections',
+        form,
+      );
       if (!mounted) return;
       _snack('${response['message'] ?? 'Laporan berhasil dikirim.'}');
       setState(() {
@@ -457,7 +553,9 @@ class _TrashDetectionScreenState extends State<TrashDetectionScreen> {
       _snack(e.toString());
     } finally {
       if (detectionResultFile != null) {
-        try { await detectionResultFile.delete(); } catch (_) {}
+        try {
+          await detectionResultFile.delete();
+        } catch (_) {}
       }
       if (mounted) setState(() => _saving = false);
     }
@@ -494,7 +592,11 @@ class _TrashDetectionScreenState extends State<TrashDetectionScreen> {
                     _notice(_dataError!, Icons.info_outline, AppColors.warning),
                   ],
                   const SizedBox(height: 18),
-                  const _FormHeading(number: '01', title: 'Identitas pelapor', subtitle: 'Nama akan tersimpan bersama laporan deteksi.'),
+                  const _FormHeading(
+                    number: '01',
+                    title: 'Identitas pelapor',
+                    subtitle: 'Nama akan tersimpan bersama laporan deteksi.',
+                  ),
                   const SizedBox(height: 10),
                   TextFormField(
                     controller: _name,
@@ -504,18 +606,34 @@ class _TrashDetectionScreenState extends State<TrashDetectionScreen> {
                       hintText: 'Masukkan nama Anda',
                       prefixIcon: Icon(Icons.person_outline),
                     ),
-                    validator: (value) => (value ?? '').trim().length < 2 ? 'Nama wajib diisi.' : null,
+                    validator: (value) => (value ?? '').trim().length < 2
+                        ? 'Nama wajib diisi.'
+                        : null,
                   ),
                   const SizedBox(height: 20),
-                  const _FormHeading(number: '02', title: 'Gambar deteksi', subtitle: 'Ambil foto langsung atau pilih dari galeri.'),
+                  const _FormHeading(
+                    number: '02',
+                    title: 'Gambar deteksi',
+                    subtitle: 'Ambil foto langsung atau pilih dari galeri.',
+                  ),
                   const SizedBox(height: 10),
                   _imagePickerCard(),
                   const SizedBox(height: 20),
-                  const _FormHeading(number: '03', title: 'Lokasi kejadian', subtitle: 'Koordinat GPS dicocokkan otomatis ke lokasi terdekat pada database.'),
+                  const _FormHeading(
+                    number: '03',
+                    title: 'Lokasi kejadian',
+                    subtitle:
+                        'Koordinat GPS dicocokkan otomatis ke lokasi terdekat pada database.',
+                  ),
                   const SizedBox(height: 10),
                   _locationCard(),
                   const SizedBox(height: 20),
-                  const _FormHeading(number: '04', title: 'Catatan', subtitle: 'Tambahkan informasi yang membantu petugas menindaklanjuti.'),
+                  const _FormHeading(
+                    number: '04',
+                    title: 'Catatan',
+                    subtitle:
+                        'Tambahkan informasi yang membantu petugas menindaklanjuti.',
+                  ),
                   const SizedBox(height: 10),
                   TextFormField(
                     controller: _notes,
@@ -523,7 +641,8 @@ class _TrashDetectionScreenState extends State<TrashDetectionScreen> {
                     maxLines: 7,
                     maxLength: 1500,
                     decoration: const InputDecoration(
-                      hintText: 'Contoh: sampah menumpuk di sisi jalan dekat pintu masuk lokasi…',
+                      hintText:
+                          'Contoh: sampah menumpuk di sisi jalan dekat pintu masuk lokasi…',
                       alignLabelWithHint: true,
                     ),
                   ),
@@ -533,9 +652,18 @@ class _TrashDetectionScreenState extends State<TrashDetectionScreen> {
                     child: FilledButton.icon(
                       onPressed: _saving ? null : _submit,
                       icon: _saving
-                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
                           : const Icon(Icons.send_outlined),
-                      label: Text(_saving ? 'Mengirim laporan…' : 'Kirim Laporan Deteksi'),
+                      label: Text(
+                        _saving ? 'Mengirim laporan…' : 'Kirim Laporan Deteksi',
+                      ),
                     ),
                   ),
                 ],
@@ -552,7 +680,11 @@ class _TrashDetectionScreenState extends State<TrashDetectionScreen> {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [AppColors.portalNavy2, AppColors.portalNavy, AppColors.portalAccent],
+          colors: [
+            AppColors.portalNavy2,
+            AppColors.portalNavy,
+            AppColors.portalAccent,
+          ],
         ),
       ),
       child: const Row(
@@ -564,7 +696,14 @@ class _TrashDetectionScreenState extends State<TrashDetectionScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Deteksi Sampah', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900)),
+                Text(
+                  'Deteksi Sampah',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
                 SizedBox(height: 6),
                 Text(
                   'Foto diproses di perangkat. Data laporan, lokasi, koordinat dan hasil deteksi disimpan melalui backend SI PARIK BANGKA ke database MySQL.',
@@ -592,9 +731,19 @@ class _TrashDetectionScreenState extends State<TrashDetectionScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.image_search_outlined, size: 54, color: AppColors.portalAccent),
+                          Icon(
+                            Icons.image_search_outlined,
+                            size: 54,
+                            color: AppColors.portalAccent,
+                          ),
                           SizedBox(height: 10),
-                          Text('Belum ada gambar', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.inkSoft)),
+                          Text(
+                            'Belum ada gambar',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.inkSoft,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -607,7 +756,9 @@ class _TrashDetectionScreenState extends State<TrashDetectionScreen> {
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: _runningModel ? null : () => _pickImage(ImageSource.camera),
+                    onPressed: _runningModel
+                        ? null
+                        : () => _pickImage(ImageSource.camera),
                     icon: const Icon(Icons.photo_camera_outlined),
                     label: const Text('Kamera'),
                   ),
@@ -615,7 +766,9 @@ class _TrashDetectionScreenState extends State<TrashDetectionScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: _runningModel ? null : () => _pickImage(ImageSource.gallery),
+                    onPressed: _runningModel
+                        ? null
+                        : () => _pickImage(ImageSource.gallery),
                     icon: const Icon(Icons.photo_library_outlined),
                     label: const Text('Galeri'),
                   ),
@@ -641,7 +794,8 @@ class _TrashDetectionScreenState extends State<TrashDetectionScreen> {
   Widget _detectionPreview() {
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (originalWidth <= 0 || originalHeight <= 0) return Image.file(_image!, fit: BoxFit.contain);
+        if (originalWidth <= 0 || originalHeight <= 0)
+          return Image.file(_image!, fit: BoxFit.contain);
         final widgetWidth = constraints.maxWidth;
         final widgetHeight = constraints.maxHeight;
         final imageAspect = originalWidth / originalHeight;
@@ -672,16 +826,26 @@ class _TrashDetectionScreenState extends State<TrashDetectionScreen> {
                 height: max(1.0, min(widgetHeight, d.h * scaleY)),
                 child: Container(
                   decoration: BoxDecoration(
-                    border: Border.all(color: AppColors.portalAccent, width: 2.2),
+                    border: Border.all(
+                      color: AppColors.portalAccent,
+                      width: 2.2,
+                    ),
                     borderRadius: BorderRadius.circular(4),
                   ),
                   alignment: Alignment.topLeft,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 3,
+                    ),
                     color: AppColors.portalNavy,
                     child: Text(
                       '${_labelFor(d)} ${(d.confidence * 100).toStringAsFixed(0)}%',
-                      style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ),
@@ -703,7 +867,10 @@ class _TrashDetectionScreenState extends State<TrashDetectionScreen> {
         borderRadius: BorderRadius.circular(12),
       ),
       child: primary == null
-          ? const Text('Belum ada objek sampah yang melewati ambang keyakinan model.', style: TextStyle(color: AppColors.inkSoft))
+          ? const Text(
+              'Belum ada objek sampah yang melewati ambang keyakinan model.',
+              style: TextStyle(color: AppColors.inkSoft),
+            )
           : Row(
               children: [
                 const Icon(Icons.auto_awesome, color: AppColors.portalNavy),
@@ -711,7 +878,10 @@ class _TrashDetectionScreenState extends State<TrashDetectionScreen> {
                 Expanded(
                   child: Text(
                     'Terdeteksi ${detections.length} objek dari ${_detectionTypes.length} jenis: ${_detectionTypes.values.map((item) => '${item['label']} ×${item['count']}').join(', ')}. Utama: ${_labelFor(primary)} (${(primary.confidence * 100).toStringAsFixed(1)}%).',
-                    style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.ink,
+                    ),
                   ),
                 ),
               ],
@@ -740,14 +910,22 @@ class _TrashDetectionScreenState extends State<TrashDetectionScreen> {
                     Expanded(
                       child: Text(
                         '${_position!.latitude.toStringAsFixed(7)}, ${_position!.longitude.toStringAsFixed(7)}\nAkurasi ±${_position!.accuracy.toStringAsFixed(0)} meter',
-                        style: const TextStyle(fontSize: 12.5, height: 1.4, fontWeight: FontWeight.w600),
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          height: 1.4,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                     IconButton(
                       onPressed: _locating ? null : _detectPosition,
                       tooltip: 'Ambil ulang lokasi',
                       icon: _locating
-                          ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
                           : const Icon(Icons.refresh),
                     ),
                   ],
@@ -767,18 +945,23 @@ class _TrashDetectionScreenState extends State<TrashDetectionScreen> {
             const SizedBox(height: 12),
             Autocomplete<LocationOption>(
               key: ValueKey(_selectedLocation?.key ?? 'location-search'),
-              initialValue: TextEditingValue(text: _selectedLocation?.displayName ?? ''),
+              initialValue: TextEditingValue(
+                text: _selectedLocation?.displayName ?? '',
+              ),
               displayStringForOption: (option) => option.displayName,
               optionsBuilder: (value) {
                 final q = value.text.trim().toLowerCase();
                 if (q.isEmpty) return _locations.take(40);
-                return _locations.where((location) {
-                  return location.displayName.toLowerCase().contains(q) ||
-                      location.address.toLowerCase().contains(q) ||
-                      location.categoryLabel.toLowerCase().contains(q);
-                }).take(40);
+                return _locations
+                    .where((location) {
+                      return location.displayName.toLowerCase().contains(q) ||
+                          location.address.toLowerCase().contains(q) ||
+                          location.categoryLabel.toLowerCase().contains(q);
+                    })
+                    .take(40);
               },
-              onSelected: (option) => setState(() => _selectedLocation = option),
+              onSelected: (option) =>
+                  setState(() => _selectedLocation = option),
               fieldViewBuilder: (context, controller, focusNode, onSubmitted) {
                 return TextFormField(
                   controller: controller,
@@ -790,11 +973,14 @@ class _TrashDetectionScreenState extends State<TrashDetectionScreen> {
                     suffixIcon: Icon(Icons.arrow_drop_down),
                   ),
                   onChanged: (value) {
-                    if (_selectedLocation != null && value != _selectedLocation!.displayName) {
+                    if (_selectedLocation != null &&
+                        value != _selectedLocation!.displayName) {
                       setState(() => _selectedLocation = null);
                     }
                   },
-                  validator: (_) => _selectedLocation == null ? 'Pilih salah satu lokasi dari daftar.' : null,
+                  validator: (_) => _selectedLocation == null
+                      ? 'Pilih salah satu lokasi dari daftar.'
+                      : null,
                 );
               },
               optionsViewBuilder: (context, onSelected, options) {
@@ -804,7 +990,13 @@ class _TrashDetectionScreenState extends State<TrashDetectionScreen> {
                     elevation: 6,
                     borderRadius: BorderRadius.circular(14),
                     child: ConstrainedBox(
-                      constraints: BoxConstraints(maxHeight: 320, maxWidth: min(MediaQuery.of(context).size.width - 32, 560)),
+                      constraints: BoxConstraints(
+                        maxHeight: 320,
+                        maxWidth: min(
+                          MediaQuery.of(context).size.width - 32,
+                          560,
+                        ),
+                      ),
                       child: ListView.builder(
                         padding: const EdgeInsets.symmetric(vertical: 6),
                         shrinkWrap: true,
@@ -813,9 +1005,20 @@ class _TrashDetectionScreenState extends State<TrashDetectionScreen> {
                           final option = options.elementAt(index);
                           return ListTile(
                             dense: true,
-                            leading: Icon(option.icon, color: AppColors.portalNavy),
-                            title: Text(option.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                            subtitle: Text('${option.categoryLabel}${option.address.isEmpty ? '' : ' • ${option.address}'}', maxLines: 2),
+                            leading: Icon(
+                              option.icon,
+                              color: AppColors.portalNavy,
+                            ),
+                            title: Text(
+                              option.name,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            subtitle: Text(
+                              '${option.categoryLabel}${option.address.isEmpty ? '' : ' • ${option.address}'}',
+                              maxLines: 2,
+                            ),
                             onTap: () => onSelected(option),
                           );
                         },
@@ -850,7 +1053,12 @@ class _TrashDetectionScreenState extends State<TrashDetectionScreen> {
         children: [
           Icon(icon, color: color),
           const SizedBox(width: 10),
-          Expanded(child: Text(text, style: const TextStyle(fontSize: 12.5, height: 1.4))),
+          Expanded(
+            child: Text(
+              text,
+              style: const TextStyle(fontSize: 12.5, height: 1.4),
+            ),
+          ),
           if (action != null) action,
         ],
       ),
@@ -868,7 +1076,11 @@ class _FormHeading extends StatelessWidget {
   final String title;
   final String subtitle;
 
-  const _FormHeading({required this.number, required this.title, required this.subtitle});
+  const _FormHeading({
+    required this.number,
+    required this.title,
+    required this.subtitle,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -883,16 +1095,37 @@ class _FormHeading extends StatelessWidget {
             color: AppColors.portalNavy,
             borderRadius: BorderRadius.circular(10),
           ),
-          child: Text(number, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
+          child: Text(
+            number,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w900,
+              fontSize: 12,
+            ),
+          ),
         ),
         const SizedBox(width: 10),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppColors.ink)),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w900,
+                  color: AppColors.ink,
+                ),
+              ),
               const SizedBox(height: 2),
-              Text(subtitle, style: const TextStyle(fontSize: 12.5, color: AppColors.inkSoft, height: 1.35)),
+              Text(
+                subtitle,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  color: AppColors.inkSoft,
+                  height: 1.35,
+                ),
+              ),
             ],
           ),
         ),
@@ -923,32 +1156,32 @@ class LocationOption {
   String get key => '$type:$id';
 
   String get categoryLabel => switch (type) {
-        'tempat-wisata' => 'Tempat Wisata',
-        'kuliner' => 'Kuliner',
-        'hotel' => 'Hotel',
-        'satwa-endemik' => 'Satwa Endemik',
-        _ => type,
-      };
+    'tempat-wisata' => 'Tempat Wisata',
+    'kuliner' => 'Kuliner',
+    'hotel' => 'Hotel',
+    'satwa-endemik' => 'Satwa Endemik',
+    _ => type,
+  };
 
   IconData get icon => switch (type) {
-        'tempat-wisata' => Icons.beach_access_outlined,
-        'kuliner' => Icons.restaurant_outlined,
-        'hotel' => Icons.hotel_outlined,
-        'satwa-endemik' => Icons.pets_outlined,
-        _ => Icons.place_outlined,
-      };
+    'tempat-wisata' => Icons.beach_access_outlined,
+    'kuliner' => Icons.restaurant_outlined,
+    'hotel' => Icons.hotel_outlined,
+    'satwa-endemik' => Icons.pets_outlined,
+    _ => Icons.place_outlined,
+  };
 
   String get displayName => '$categoryLabel • $name';
 
   LocationOption copyWith({double? distanceMeters}) => LocationOption(
-        id: id,
-        type: type,
-        name: name,
-        address: address,
-        latitude: latitude,
-        longitude: longitude,
-        distanceMeters: distanceMeters ?? this.distanceMeters,
-      );
+    id: id,
+    type: type,
+    name: name,
+    address: address,
+    latitude: latitude,
+    longitude: longitude,
+    distanceMeters: distanceMeters ?? this.distanceMeters,
+  );
 
   @override
   String toString() => displayName;
