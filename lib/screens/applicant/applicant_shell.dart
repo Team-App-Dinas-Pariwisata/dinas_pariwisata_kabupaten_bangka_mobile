@@ -10,6 +10,7 @@ import '../../core/session_controller.dart';
 import '../../data/submission_configs.dart';
 import '../../models/form_models.dart';
 import '../common/ui_helpers.dart';
+import '../public/trash_detection_screen.dart';
 
 class ApplicantShell extends StatefulWidget {
   final SessionController session;
@@ -23,15 +24,18 @@ class ApplicantShell extends StatefulWidget {
 class _ApplicantShellState extends State<ApplicantShell> {
   int index = 0;
 
+  static const _titles = ['Dashboard Pengaju', 'Deteksi Sampah', 'Akun Saya'];
+
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
-          title: Text(index == 0 ? 'Dashboard Pengaju' : 'Akun Saya'),
+          title: Text(_titles[index]),
         ),
         body: IndexedStack(
           index: index,
           children: [
             ApplicantDashboardScreen(session: widget.session),
+            TrashDetectionScreen(session: widget.session),
             ApplicantProfileScreen(session: widget.session),
           ],
         ),
@@ -43,6 +47,11 @@ class _ApplicantShellState extends State<ApplicantShell> {
               icon: Icon(Icons.dashboard_outlined),
               selectedIcon: Icon(Icons.dashboard),
               label: 'Dashboard',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.center_focus_strong_outlined),
+              selectedIcon: Icon(Icons.center_focus_strong),
+              label: 'Deteksi',
             ),
             NavigationDestination(
               icon: Icon(Icons.person_outline),

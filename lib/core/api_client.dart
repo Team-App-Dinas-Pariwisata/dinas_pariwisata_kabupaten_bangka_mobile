@@ -27,6 +27,7 @@ class ApiClient {
         final token = await _storage.read(key: 'session_token');
         if (token != null && token.isNotEmpty) {
           options.headers['Cookie'] = 'appekraf_session=$token';
+          options.headers['Authorization'] = 'Bearer $token';
         }
         handler.next(options);
       },

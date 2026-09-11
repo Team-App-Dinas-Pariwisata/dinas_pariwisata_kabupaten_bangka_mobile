@@ -12,9 +12,12 @@ import 'package:tflite_flutter/tflite_flutter.dart';
 
 import '../../core/api_client.dart';
 import '../../core/app_theme.dart';
+import '../../core/session_controller.dart';
+import 'trash_reports_screen.dart';
 
 class TrashDetectionScreen extends StatefulWidget {
-  const TrashDetectionScreen({super.key});
+  final SessionController session;
+  const TrashDetectionScreen({super.key, required this.session});
 
   @override
   State<TrashDetectionScreen> createState() => _TrashDetectionScreenState();
@@ -52,6 +55,7 @@ class _TrashDetectionScreenState extends State<TrashDetectionScreen> {
   @override
   void initState() {
     super.initState();
+    _name.text = widget.session.user?.name ?? '';
     _initialize();
   }
 
@@ -573,6 +577,14 @@ class _TrashDetectionScreenState extends State<TrashDetectionScreen> {
         title: const Text('Deteksi & Laporan'),
         actions: [
           IconButton(
+            tooltip: 'Lihat laporan deteksi',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const TrashReportsScreen()),
+            ),
+            icon: const Icon(Icons.list_alt_outlined),
+          ),
+          IconButton(
             tooltip: 'Muat ulang lokasi',
             onPressed: _locating ? null : _detectPosition,
             icon: const Icon(Icons.my_location),
@@ -595,16 +607,18 @@ class _TrashDetectionScreenState extends State<TrashDetectionScreen> {
                   const _FormHeading(
                     number: '01',
                     title: 'Identitas pelapor',
-                    subtitle: 'Nama akan tersimpan bersama laporan deteksi.',
+                    subtitle: 'Nama diambil otomatis dari akun yang login.',
                   ),
                   const SizedBox(height: 10),
                   TextFormField(
                     controller: _name,
+                    readOnly: true,
                     textInputAction: TextInputAction.next,
                     decoration: const InputDecoration(
                       labelText: 'Nama pelapor',
-                      hintText: 'Masukkan nama Anda',
+                      hintText: 'Nama dari akun Anda',
                       prefixIcon: Icon(Icons.person_outline),
+                      suffixIcon: Icon(Icons.lock_outline, size: 18),
                     ),
                     validator: (value) => (value ?? '').trim().length < 2
                         ? 'Nama wajib diisi.'

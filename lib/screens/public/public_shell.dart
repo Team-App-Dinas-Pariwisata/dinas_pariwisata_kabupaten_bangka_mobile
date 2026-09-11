@@ -12,7 +12,6 @@ import 'tourism_screen.dart';
 import 'directory_screen.dart';
 import 'content_screen.dart';
 import 'support_screen.dart';
-import 'trash_detection_screen.dart';
 
 class PublicShell extends StatefulWidget {
   final SessionController session;
@@ -105,7 +104,6 @@ class _PublicShellState extends State<PublicShell> {
       const TourismHubScreen(),
       const DirectoryScreen(),
       const PublicInfoHubScreen(),
-      const TrashDetectionScreen(),
       PublicAccountScreen(session: widget.session, unreadChatCount: unreadChatCount, onOpenSupport: _openSupport),
     ];
     return Scaffold(
@@ -118,11 +116,10 @@ class _PublicShellState extends State<PublicShell> {
           NavigationDestination(icon: Icon(Icons.travel_explore_outlined), selectedIcon: Icon(Icons.travel_explore), label: 'Jelajah'),
           NavigationDestination(icon: Icon(Icons.verified_outlined), selectedIcon: Icon(Icons.verified), label: 'Direktori'),
           NavigationDestination(icon: Icon(Icons.newspaper_outlined), selectedIcon: Icon(Icons.newspaper), label: 'Informasi'),
-          NavigationDestination(icon: Icon(Icons.delete_outline), selectedIcon: Icon(Icons.delete), label: 'Deteksi'),
           NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Akun'),
         ],
       ),
-      floatingActionButton: index == 5 ? null : FloatingActionButton.small(
+      floatingActionButton: index == 4 ? null : FloatingActionButton.small(
         heroTag: 'support-public',
         onPressed: _openSupport,
         child: _chatIconWithBadge(),
@@ -272,6 +269,7 @@ class PublicAccountScreen extends StatelessWidget {
     required this.unreadChatCount,
     required this.onOpenSupport,
   });
+
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Akun')),body:ListView(padding:const EdgeInsets.all(16),children:[
     Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(color:AppColors.portalNavy,borderRadius:BorderRadius.circular(24)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Icon(Icons.account_circle_outlined,color:Colors.white,size:46),const SizedBox(height:12),const Text('Masuk ke SI PARIK BANGKA',style:TextStyle(color:Colors.white,fontSize:24,fontWeight:FontWeight.w800)),const SizedBox(height:8),const Text('Petugas mengelola data dan verifikasi. Masyarakat memakai akun Google untuk membuat serta memantau pengajuan.',style:TextStyle(color:Colors.white70,height:1.4)),const SizedBox(height:16),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>StaffLoginScreen(session:session))),icon:const Icon(Icons.badge_outlined),label:const Text('Masuk Petugas / Admin'),style:FilledButton.styleFrom(backgroundColor:AppColors.teal))),const SizedBox(height:8),SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>ApplicantLoginScreen(session:session))),icon:const Icon(Icons.login,color:Colors.white),label:const Text('Masuk sebagai Pengaju',style:TextStyle(color:Colors.white)),style:OutlinedButton.styleFrom(side:const BorderSide(color:Colors.white54))))])),
     const SizedBox(height:16),
