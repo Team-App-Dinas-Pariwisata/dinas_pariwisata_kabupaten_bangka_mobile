@@ -168,7 +168,7 @@ class _HomePublicScreenState extends State<HomePublicScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Row(children: [Image.asset('assets/images/logo.png', height: 34), const SizedBox(width: 10), const Expanded(child: Text('SI PARIK BANGKA', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)))]),
+        title: Row(children: [Image.asset('assets/images/logo.png', height: 34, fit: BoxFit.contain), const SizedBox(width: 10), const Expanded(child: Text('SI PARIK BANGKA', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)))]),
         actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))],
       ),
       body: RefreshIndicator(onRefresh: load, child: loading ? loadingView() : ListView(
@@ -210,22 +210,111 @@ class _HomePublicScreenState extends State<HomePublicScreen> {
 class _Hero extends StatelessWidget {
   final VoidCallback onExplore;
   const _Hero({required this.onExplore});
-  @override Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(24),
-    child: SizedBox(height: 290, child: Stack(fit: StackFit.expand, children: [
-      Image.asset('assets/images/hero.jpg', fit: BoxFit.cover),
-      Container(decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.bottomLeft,end: Alignment.topRight,colors:[Color(0xE617344A),Color(0x3517344A)]))),
-      Padding(padding: const EdgeInsets.all(22), child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.end, children: [
-        const Text('KABUPATEN BANGKA', style: TextStyle(color: AppColors.aqua, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
-        const SizedBox(height: 7),
-        const Text('Pariwisata dan ekonomi kreatif dalam satu genggaman.', style: TextStyle(color: Colors.white, fontSize: 28, height:1.05, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 10),
-        const Text('Temukan destinasi, kuliner, hotel, agenda, pelaku ekraf, dan layanan pengajuan.', style: TextStyle(color: Colors.white70, height:1.35)),
-        const SizedBox(height: 14),
-        FilledButton.icon(onPressed: onExplore, icon: const Icon(Icons.explore_outlined), label: const Text('Mulai Jelajah'), style: FilledButton.styleFrom(backgroundColor: AppColors.teal)),
-      ])),
-    ])),
-  );
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF10293C).withValues(alpha: 0.12),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: Image.asset(
+                'assets/images/hero.jpg',
+                fit: BoxFit.cover,
+                alignment: Alignment.topCenter,
+              ),
+            ),
+            Positioned.fill(
+              child: Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.bottomLeft,
+                    end: Alignment.topRight,
+                    colors: [
+                      Color(0xF00E2638),
+                      Color(0xC017344A),
+                      Color(0x5517344A),
+                    ],
+                    stops: [0.0, 0.6, 1.0],
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppColors.tealDark.withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: AppColors.aqua.withValues(alpha: 0.45)),
+                    ),
+                    child: const Text(
+                      'KABUPATEN BANGKA',
+                      style: TextStyle(
+                        color: AppColors.aqua,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.2,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  const Text(
+                    'Pariwisata dan ekonomi kreatif dalam satu genggaman.',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 22,
+                      height: 1.2,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Temukan destinasi, kuliner, hotel, agenda, pelaku ekraf, dan layanan pengajuan.',
+                    style: TextStyle(
+                      color: Colors.white70,
+                      fontSize: 13,
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                    onPressed: onExplore,
+                    icon: const Icon(Icons.explore_outlined, size: 18),
+                    label: const Text('Mulai Jelajah'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.teal,
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _Quick extends StatelessWidget {

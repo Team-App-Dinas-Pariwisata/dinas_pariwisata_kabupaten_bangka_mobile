@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
@@ -6,19 +7,179 @@ import '../../core/app_theme.dart';
 import '../../core/session_controller.dart';
 import '../../data/resource_configs.dart';
 import '../../models/form_models.dart';
+import '../common/notifications_sheet.dart';
 import '../common/resource_form_screen.dart';
 import '../common/ui_helpers.dart';
 import 'submission_manager_screen.dart';
 import 'staff_chat_screen.dart';
 import 'detection_monitoring_screen.dart';
 
-class StaffShell extends StatefulWidget{final SessionController session;const StaffShell({super.key,required this.session});@override State<StaffShell>createState()=>_StaffShellState();}
-class _StaffShellState extends State<StaffShell>{int index=0;final labels=['Dashboard','Pengajuan','Berita','Acara','Tempat Wisata','Hotel','Kuliner','Satwa Endemik','Monitoring Deteksi','Laporan','Pengaturan','Chat'];
- @override Widget build(BuildContext context){final pages=<Widget>[
-  const StaffDashboardScreen(),const SubmissionManagerScreen(),
-  ResourceManagerScreen(config:resourceConfigs['berita']!),ResourceManagerScreen(config:resourceConfigs['acara']!),ResourceManagerScreen(config:resourceConfigs['tempat-wisata']!),ResourceManagerScreen(config:resourceConfigs['hotel']!),ResourceManagerScreen(config:resourceConfigs['kuliner']!),ResourceManagerScreen(config:resourceConfigs['satwa-endemik']!),const DetectionMonitoringScreen(),const ReportScreen(),AccountSettingsScreen(session:widget.session),const StaffChatScreen(),
- ];return Scaffold(appBar:AppBar(title:Text(labels[index]),leading:Builder(builder:(context)=>IconButton(icon:const Icon(Icons.menu),onPressed:()=>Scaffold.of(context).openDrawer()))),drawer:Drawer(child:SafeArea(child:Column(children:[Padding(padding:const EdgeInsets.all(18),child:Row(children:[Image.asset('assets/images/logo.png',height:42),const SizedBox(width:10),const Expanded(child:Text('SI PARIK\nBANGKA',style:TextStyle(fontWeight:FontWeight.w900,height:1.05)))])),const Divider(height:1),Expanded(child:ListView.builder(itemCount:labels.length,itemBuilder:(_,i)=>ListTile(selected:index==i,leading:Icon(_icon(i)),title:Text(labels[i]),onTap:(){Navigator.pop(context);setState(()=>index=i);}))),const Divider(height:1),ListTile(leading:const Icon(Icons.logout,color:AppColors.danger),title:const Text('Keluar'),onTap:()async{Navigator.pop(context);await widget.session.logout();})]))),body:IndexedStack(index:index,children:pages));}
- IconData _icon(int i)=>[Icons.dashboard_outlined,Icons.fact_check_outlined,Icons.newspaper_outlined,Icons.event_outlined,Icons.beach_access_outlined,Icons.hotel_outlined,Icons.restaurant_outlined,Icons.pets_outlined,Icons.monitor_heart_outlined,Icons.analytics_outlined,Icons.settings_outlined,Icons.chat_bubble_outline][i];}
+class StaffShell extends StatefulWidget {
+  final SessionController session;
+  const StaffShell({super.key, required this.session});
+
+  @override
+  State<StaffShell> createState() => _StaffShellState();
+}
+
+class _StaffShellState extends State<StaffShell> {
+  int index = 0;
+  int unreadNotifs = 0;
+  Timer? _notifTimer;
+
+  final labels = [
+    'Dashboard',
+    'Pengajuan',
+    'Berita',
+    'Acara',
+    'Tempat Wisata',
+    'Hotel',
+    'Kuliner',
+    'Satwa Endemik',
+    'Monitoring Deteksi',
+    'Laporan',
+    'Pengaturan',
+    'Chat'
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshUnreadNotifs();
+    _notifTimer = Timer.periodic(
+        const Duration(seconds: 15), (_) => _refreshUnreadNotifs());
+  }
+
+  @override
+  void dispose() {
+    _notifTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _refreshUnreadNotifs() async {
+    try {
+      final res = await ApiClient.instance.get('/api/notifications');
+      final count = int.tryParse('${res['unreadCount'] ?? 0}') ?? 0;
+      if (mounted && count != unreadNotifs) {
+        setState(() => unreadNotifs = count);
+      }
+    } catch (_) {}
+  }
+
+  void _openNotifications() {
+    NotificationsSheet.show(
+      context,
+      onNotificationHandled: _refreshUnreadNotifs,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pages = <Widget>[
+      const StaffDashboardScreen(),
+      const SubmissionManagerScreen(),
+      ResourceManagerScreen(config: resourceConfigs['berita']!),
+      ResourceManagerScreen(config: resourceConfigs['acara']!),
+      ResourceManagerScreen(config: resourceConfigs['tempat-wisata']!),
+      ResourceManagerScreen(config: resourceConfigs['hotel']!),
+      ResourceManagerScreen(config: resourceConfigs['kuliner']!),
+      ResourceManagerScreen(config: resourceConfigs['satwa-endemik']!),
+      const DetectionMonitoringScreen(),
+      const ReportScreen(),
+      AccountSettingsScreen(session: widget.session),
+      const StaffChatScreen(),
+    ];
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(labels[index]),
+        leading: Builder(
+          builder: (context) => IconButton(
+            icon: const Icon(Icons.menu),
+            onPressed: () => Scaffold.of(context).openDrawer(),
+          ),
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Notifikasi',
+            onPressed: _openNotifications,
+            icon: Badge(
+              isLabelVisible: unreadNotifs > 0,
+              label: Text('$unreadNotifs'),
+              child: const Icon(Icons.notifications_outlined),
+            ),
+          ),
+        ],
+      ),
+      drawer: Drawer(
+        child: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(18),
+                child: Row(
+                  children: [
+                    Image.asset('assets/images/logo.png', height: 42),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Text(
+                        'SI PARIK\nBANGKA',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w900,
+                          height: 1.05,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+              Expanded(
+                child: ListView.builder(
+                  itemCount: labels.length,
+                  itemBuilder: (_, i) => ListTile(
+                    selected: index == i,
+                    leading: Icon(_icon(i)),
+                    title: Text(labels[i]),
+                    onTap: () {
+                      Navigator.pop(context);
+                      setState(() => index = i);
+                    },
+                  ),
+                ),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.logout, color: AppColors.danger),
+                title: const Text('Keluar'),
+                onTap: () async {
+                  Navigator.pop(context);
+                  await widget.session.logout();
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+      body: IndexedStack(index: index, children: pages),
+    );
+  }
+
+  IconData _icon(int i) => [
+        Icons.dashboard_outlined,
+        Icons.fact_check_outlined,
+        Icons.newspaper_outlined,
+        Icons.event_outlined,
+        Icons.beach_access_outlined,
+        Icons.hotel_outlined,
+        Icons.restaurant_outlined,
+        Icons.pets_outlined,
+        Icons.monitor_heart_outlined,
+        Icons.analytics_outlined,
+        Icons.settings_outlined,
+        Icons.chat_bubble_outline
+      ][i];
+}
 
 class StaffDashboardScreen extends StatefulWidget {
   const StaffDashboardScreen({super.key});

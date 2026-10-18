@@ -12,6 +12,9 @@ import '../../models/form_models.dart';
 import '../common/ui_helpers.dart';
 import '../public/trash_detection_screen.dart';
 
+import 'dart:async';
+import '../common/notifications_sheet.dart';
+
 class ApplicantShell extends StatefulWidget {
   final SessionController session;
 
@@ -23,13 +26,70 @@ class ApplicantShell extends StatefulWidget {
 
 class _ApplicantShellState extends State<ApplicantShell> {
   int index = 0;
+  int unreadNotifs = 0;
+  Timer? _notifTimer;
 
   static const _titles = ['Dashboard Pengaju', 'Deteksi Sampah', 'Akun Saya'];
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshUnreadNotifs();
+    _notifTimer = Timer.periodic(const Duration(seconds: 15), (_) => _refreshUnreadNotifs());
+  }
+
+  @override
+  void dispose() {
+    _notifTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _refreshUnreadNotifs() async {
+    try {
+      final res = await ApiClient.instance.get('/api/notifications');
+      final count = int.tryParse('${res['unreadCount'] ?? 0}') ?? 0;
+      if (mounted && count != unreadNotifs) {
+        setState(() => unreadNotifs = count);
+      }
+    } catch (_) {}
+  }
+
+  void _openNotifications() {
+    NotificationsSheet.show(
+      context,
+      onNotificationHandled: _refreshUnreadNotifs,
+      onOpenSubmission: (type, id) async {
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ApplicantSubmissionForm(
+              type: type,
+              submissionId: id,
+              accountEmail: widget.session.user?.email ?? '',
+            ),
+          ),
+        );
+        _refreshUnreadNotifs();
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
           title: Text(_titles[index]),
+          actions: [
+            IconButton(
+              tooltip: 'Notifikasi',
+              icon: unreadNotifs > 0
+                  ? Badge(
+                      label: Text(unreadNotifs > 99 ? '99+' : '$unreadNotifs'),
+                      child: const Icon(Icons.notifications_outlined),
+                    )
+                  : const Icon(Icons.notifications_outlined),
+              onPressed: _openNotifications,
+            ),
+          ],
         ),
         body: IndexedStack(
           index: index,

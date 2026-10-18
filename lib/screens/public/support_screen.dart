@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/api_client.dart';
 import '../../core/app_theme.dart';
 import '../common/ui_helpers.dart';
@@ -28,6 +29,12 @@ class _GuestChatScreenState extends State<GuestChatScreen> {
   String? error;
   List<dynamic> messages = [];
   Timer? _pollTimer;
+
+  // WhatsApp & presence status
+  bool waEnabled = false;
+  String waUrl = '';
+  String waNumber = '';
+  int onlineStaffCount = 0;
 
   @override
   void initState() {
@@ -94,6 +101,7 @@ class _GuestChatScreenState extends State<GuestChatScreen> {
     }
   }
 
+
   Future<void> load({bool silent = false}) async {
     if (guestId == null || _requestInFlight) return;
     _requestInFlight = true;
@@ -106,21 +114,37 @@ class _GuestChatScreenState extends State<GuestChatScreen> {
     }
 
     try {
-      final r = await ApiClient.instance.get(
-        '/api/chat/guest',
-        query: {'guest_id': guestId},
-      );
+      final results = await Future.wait([
+        ApiClient.instance.get(
+          '/api/chat/guest',
+          query: {'guest_id': guestId},
+        ),
+        ApiClient.instance.get('/api/chat/presence'),
+      ]);
+
+      final r = results[0];
+      final presenceRes = results[1];
+
       final nextMessages = (r['data'] as Map?)?['messages'] as List? ?? [];
       await _markVisibleMessagesAsRead(nextMessages);
 
-      if (mounted && (_messagesChanged(nextMessages) || !silent)) {
+      final pData = (presenceRes['data'] as Map?) ?? {};
+      final online = int.tryParse('${pData['online_count'] ?? 0}') ?? 0;
+      final wa = (pData['whatsapp'] as Map?) ?? {};
+
+      if (mounted) {
         setState(() {
-          messages = nextMessages;
+          onlineStaffCount = online;
+          waEnabled = wa['enabled'] == true;
+          waUrl = '${wa['url'] ?? ''}'.trim();
+          waNumber = '${wa['number'] ?? ''}'.trim();
+          if (_messagesChanged(nextMessages) || !silent) {
+            messages = nextMessages;
+          }
           error = null;
         });
       }
     } catch (e) {
-      // Error polling diam-diam tidak mengganggu UI. Error awal/manual tetap ditampilkan.
       if (!silent && mounted) {
         setState(() => error = e.toString());
       }
@@ -155,9 +179,110 @@ class _GuestChatScreenState extends State<GuestChatScreen> {
     }
   }
 
+  Widget _buildWhatsAppBar() {
+    if (!waEnabled || waUrl.isEmpty) return const SizedBox.shrink();
+    return Container(
+      margin: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE8F7F0),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFC7EBD7)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(7),
+            decoration: const BoxDecoration(
+              color: Color(0xFF25D366),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.chat, color: Colors.white, size: 16),
+          ),
+          const SizedBox(width: 10),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Chat WhatsApp Petugas',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF135234),
+                  ),
+                ),
+                Text(
+                  'Konsultasi langsung via WA resmi',
+                  style: TextStyle(fontSize: 11, color: Color(0xFF2E6B4E)),
+                ),
+              ],
+            ),
+          ),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF25D366),
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            ),
+            onPressed: () async {
+              final uri = Uri.tryParse(waUrl);
+              if (uri != null && await canLaunchUrl(uri)) {
+                await launchUrl(uri, mode: LaunchMode.externalApplication);
+              }
+            },
+            icon: const Icon(Icons.open_in_new, size: 14),
+            label: const Text('Buka WA'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPresenceBar() {
+    final isOnline = onlineStaffCount > 0;
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: isOnline ? const Color(0xFFE8F5E9) : const Color(0xFFF1F5F9),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              color: isOnline ? const Color(0xFF2E7D32) : Colors.grey,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              isOnline
+                  ? '$onlineStaffCount Petugas Online siap membantu'
+                  : 'Petugas sedang offline • Pesan tetap dapat dikirim & dibalas',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: isOnline ? const Color(0xFF1B5E20) : AppColors.inkSoft,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Column(
         children: [
+          _buildWhatsAppBar(),
+          _buildPresenceBar(),
           Expanded(
             child: loading
                 ? loadingView()

@@ -68,6 +68,10 @@ class _SubmissionListState extends State<_SubmissionList> {
   bool loading = true;
   String? error;
   String search = '';
+  String statusFilter = 'Semua';
+  bool massDeleteEnabled = false;
+  final Set<int> selectedIds = {};
+  bool isBatchDeleting = false;
   List<dynamic> all = [];
   dynamic deletingId;
   String? processingAction;
@@ -91,12 +95,77 @@ class _SubmissionListState extends State<_SubmissionList> {
         query: {'type': widget.type},
       );
       if (mounted) {
-        setState(() => all = response['data'] as List? ?? []);
+        setState(() {
+          all = response['data'] as List? ?? [];
+          if (response['massDeleteEnabled'] is bool) {
+            massDeleteEnabled = response['massDeleteEnabled'] as bool;
+          }
+          selectedIds.removeWhere((id) => !all.any((x) => (x as Map)['id'] == id));
+        });
       }
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
     } finally {
       if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> executeBatchDelete() async {
+    if (selectedIds.isEmpty || isBatchDeleting) return;
+
+    final count = selectedIds.length;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Hapus $count pengajuan terpilih?'),
+        content: Text(
+          'Tindakan ini akan menghapus permanen $count data pengajuan terpilih dari database beserta seluruh berkas terkait.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            icon: const Icon(Icons.delete_sweep_outlined),
+            label: Text('Hapus ($count)'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+
+    setState(() => isBatchDeleting = true);
+    try {
+      final response = await ApiClient.instance.delete(
+        '/api/submissions',
+        data: {
+          'type': widget.type,
+          'ids': selectedIds.toList(),
+        },
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              '${response['message'] ?? 'Berhasil menghapus $count pengajuan.'}',
+            ),
+          ),
+        );
+      selectedIds.clear();
+      await load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+    } finally {
+      if (mounted) setState(() => isBatchDeleting = false);
     }
   }
 
@@ -354,172 +423,341 @@ class _SubmissionListState extends State<_SubmissionList> {
 
   @override
   Widget build(BuildContext context) {
-    final items = all.where((x) {
+    final filtered = all.where((x) {
       final item = Map<String, dynamic>.from(x as Map);
       final query = search.toLowerCase();
-      return query.isEmpty ||
+      final status = '${item['status_label'] ?? 'Menunggu'}';
+      final matchesQuery = query.isEmpty ||
           title(item).toLowerCase().contains(query) ||
           detail(item).toLowerCase().contains(query) ||
           '${item['no_registrasi'] ?? ''}'.toLowerCase().contains(query);
+      final matchesStatus = statusFilter == 'Semua' || status == statusFilter;
+      return matchesQuery && matchesStatus;
     }).toList();
 
-    return RefreshIndicator(
-      onRefresh: load,
-      child: ListView(
-        padding: const EdgeInsets.all(14),
-        children: [
-          TextField(
-            onChanged: (v) => setState(() => search = v),
-            decoration: const InputDecoration(
-              prefixIcon: Icon(Icons.search),
-              hintText: 'Cari pengajuan…',
-            ),
-          ),
-          const SizedBox(height: 12),
-          if (loading)
-            loadingView()
-          else if (error != null)
-            errorView(error!, retry: load)
-          else if (items.isEmpty)
-            const EmptyState(
-              icon: Icons.fact_check_outlined,
-              title: 'Belum ada pengajuan',
-              message: 'Pengajuan masyarakat akan tampil di sini.',
-            )
-          else
-            ...items.map((x) {
-              final item = Map<String, dynamic>.from(x as Map);
-              final status = '${item['status_label'] ?? 'Menunggu'}';
-              final approving = _isProcessing(item, 'approve');
-              final rejecting = _isProcessing(item, 'reject');
-              final featuring = _isProcessing(item, 'feature');
-              final deleting = deletingId == item['id'];
-              final disabled = _hasProcessingAction || deletingId != null;
-
-              return Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(13),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      children: [
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: load,
+            child: ListView(
+              padding: const EdgeInsets.all(14),
+              children: [
+                TextField(
+                  onChanged: (v) => setState(() => search = v),
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.search),
+                    hintText: 'Cari pengajuan…',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              title(item),
-                              style: const TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w800,
+                      for (final s in [
+                        'Semua',
+                        'Menunggu',
+                        'Perlu Perbaikan',
+                        'Disetujui',
+                        'Ditolak'
+                      ])
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: ChoiceChip(
+                            label: Text(
+                              s == 'Semua'
+                                  ? 'Semua (${all.length})'
+                                  : s == 'Menunggu'
+                                      ? 'Menunggu (${all.where((x) => x is Map && (x['status_label'] == 'Menunggu' || x['status_label'] == null)).length})'
+                                      : '$s (${all.where((x) => x is Map && x['status_label'] == s).length})',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: statusFilter == s
+                                    ? FontWeight.bold
+                                    : FontWeight.normal,
                               ),
                             ),
+                            selected: statusFilter == s,
+                            onSelected: (selected) {
+                              if (selected) setState(() => statusFilter = s);
+                            },
                           ),
-                          StatusPill(status),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        detail(item),
-                        style: const TextStyle(color: AppColors.inkSoft),
-                      ),
-                      Text(
-                        '${item['no_registrasi'] ?? '-'} • ${displayDate(item['created_at'])}',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: AppColors.inkSoft,
                         ),
-                      ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 7,
-                        runSpacing: 7,
-                        children: [
-                          OutlinedButton.icon(
-                            onPressed: disabled ? null : () => detailSheet(item),
-                            icon:
-                                const Icon(Icons.visibility_outlined, size: 17),
-                            label: const Text('Detail'),
-                          ),
-                          if (status != 'Disetujui')
-                            FilledButton.icon(
-                              onPressed: disabled
-                                  ? null
-                                  : () => action(item, 'approve'),
-                              icon: approving
-                                  ? const SizedBox(
-                                      width: 17,
-                                      height: 17,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Colors.white,
-                                      ),
-                                    )
-                                  : const Icon(Icons.check, size: 17),
-                              label:
-                                  Text(approving ? 'Memproses…' : 'Setujui'),
-                            ),
-                          if (status != 'Ditolak')
-                            OutlinedButton.icon(
-                              onPressed: disabled
-                                  ? null
-                                  : () => action(item, 'reject'),
-                              icon: rejecting
-                                  ? const SizedBox(
-                                      width: 17,
-                                      height: 17,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    )
-                                  : const Icon(Icons.close, size: 17),
-                              label: Text(rejecting ? 'Memproses…' : 'Tolak'),
-                            ),
-                          if (widget.type == 'ekraf' && status == 'Disetujui')
-                            IconButton.filledTonal(
-                              onPressed:
-                                  disabled ? null : () => feature(item),
-                              tooltip: 'Ubah unggulan',
-                              icon: featuring
-                                  ? const SizedBox(
-                                      width: 18,
-                                      height: 18,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    )
-                                  : Icon(
-                                      '${item['unggulan'] ?? 0}' == '1'
-                                          ? Icons.star
-                                          : Icons.star_border,
-                                    ),
-                            ),
-                          OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: Colors.red.shade700,
-                              side: BorderSide(color: Colors.red.shade200),
-                            ),
-                            onPressed: disabled
-                                ? null
-                                : () => removeSubmission(item),
-                            icon: deleting
-                                ? const SizedBox(
-                                    width: 16,
-                                    height: 16,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : const Icon(Icons.delete_outline, size: 17),
-                            label: Text(deleting ? 'Menghapus…' : 'Hapus'),
-                          ),
-                        ],
-                      ),
                     ],
                   ),
                 ),
-              );
-            }),
-        ],
-      ),
+                const SizedBox(height: 8),
+                if (massDeleteEnabled)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(
+                      children: [
+                        Icon(Icons.shield_outlined, size: 14, color: Colors.blue.shade700),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Hapus massal aktif • ${filtered.length} data',
+                          style: TextStyle(fontSize: 12, color: Colors.blue.shade800),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (loading)
+                  loadingView()
+                else if (error != null)
+                  errorView(error!, retry: load)
+                else if (filtered.isEmpty)
+                  const EmptyState(
+                    icon: Icons.fact_check_outlined,
+                    title: 'Belum ada pengajuan',
+                    message: 'Pengajuan masyarakat akan tampil di sini.',
+                  )
+                else
+                  ...filtered.map((x) {
+                    final item = Map<String, dynamic>.from(x as Map);
+                    final status = '${item['status_label'] ?? 'Menunggu'}';
+                    final approving = _isProcessing(item, 'approve');
+                    final rejecting = _isProcessing(item, 'reject');
+                    final featuring = _isProcessing(item, 'feature');
+                    final deleting = deletingId == item['id'];
+                    final disabled =
+                        _hasProcessingAction || deletingId != null || isBatchDeleting;
+                    final itemId = item['id'] is int
+                        ? item['id'] as int
+                        : int.tryParse('${item['id']}') ?? 0;
+                    final isSelected = selectedIds.contains(itemId);
+
+                    return Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(13),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                if (massDeleteEnabled) ...[
+                                  SizedBox(
+                                    height: 24,
+                                    width: 24,
+                                    child: Checkbox(
+                                      value: isSelected,
+                                      onChanged: disabled
+                                          ? null
+                                          : (checked) {
+                                              setState(() {
+                                                if (checked == true) {
+                                                  selectedIds.add(itemId);
+                                                } else {
+                                                  selectedIds.remove(itemId);
+                                                }
+                                              });
+                                            },
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                ],
+                                Expanded(
+                                  child: Text(
+                                    title(item),
+                                    style: const TextStyle(
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                                StatusPill(status),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              detail(item),
+                              style: const TextStyle(color: AppColors.inkSoft),
+                            ),
+                            Text(
+                              '${item['no_registrasi'] ?? '-'} • ${displayDate(item['created_at'])}',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: AppColors.inkSoft,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 7,
+                              runSpacing: 7,
+                              children: [
+                                OutlinedButton.icon(
+                                  onPressed:
+                                      disabled ? null : () => detailSheet(item),
+                                  icon: const Icon(Icons.visibility_outlined,
+                                      size: 17),
+                                  label: const Text('Detail'),
+                                ),
+                                if (status != 'Disetujui')
+                                  FilledButton.icon(
+                                    onPressed: disabled
+                                        ? null
+                                        : () => action(item, 'approve'),
+                                    icon: approving
+                                        ? const SizedBox(
+                                            width: 17,
+                                            height: 17,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: Colors.white,
+                                            ),
+                                          )
+                                        : const Icon(Icons.check, size: 17),
+                                    label: Text(
+                                        approving ? 'Memproses…' : 'Setujui'),
+                                  ),
+                                if (status != 'Ditolak')
+                                  OutlinedButton.icon(
+                                    onPressed: disabled
+                                        ? null
+                                        : () => action(item, 'reject'),
+                                    icon: rejecting
+                                        ? const SizedBox(
+                                            width: 17,
+                                            height: 17,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                            ),
+                                          )
+                                        : const Icon(Icons.close, size: 17),
+                                    label: Text(
+                                        rejecting ? 'Memproses…' : 'Tolak'),
+                                  ),
+                                if (widget.type == 'ekraf' &&
+                                    status == 'Disetujui')
+                                  IconButton.filledTonal(
+                                    onPressed:
+                                        disabled ? null : () => feature(item),
+                                    tooltip: 'Ubah unggulan',
+                                    icon: featuring
+                                        ? const SizedBox(
+                                            width: 18,
+                                            height: 18,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                            ),
+                                          )
+                                        : Icon(
+                                            '${item['unggulan'] ?? 0}' == '1'
+                                                ? Icons.star
+                                                : Icons.star_border,
+                                          ),
+                                  ),
+                                OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: Colors.red.shade700,
+                                    side: BorderSide(color: Colors.red.shade200),
+                                  ),
+                                  onPressed: disabled
+                                      ? null
+                                      : () => removeSubmission(item),
+                                  icon: deleting
+                                      ? const SizedBox(
+                                          width: 16,
+                                          height: 16,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        )
+                                      : const Icon(Icons.delete_outline,
+                                          size: 17),
+                                  label:
+                                      Text(deleting ? 'Menghapus…' : 'Hapus'),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }),
+              ],
+            ),
+          ),
+        ),
+        if (massDeleteEnabled && selectedIds.isNotEmpty)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            decoration: BoxDecoration(
+              color: Theme.of(context).cardColor,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.08),
+                  blurRadius: 10,
+                  offset: const Offset(0, -3),
+                ),
+              ],
+            ),
+            child: SafeArea(
+              top: false,
+              child: Row(
+                children: [
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppColors.tealDark,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      '${selectedIds.length}',
+                      style: const TextStyle(
+                          color: Colors.white, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text(
+                      'terpilih',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      setState(() {
+                        if (selectedIds.length >= filtered.length) {
+                          selectedIds.clear();
+                        } else {
+                          for (final item in filtered) {
+                            final id = (item as Map)['id'];
+                            final p = id is int ? id : int.tryParse('$id');
+                            if (p != null) selectedIds.add(p);
+                          }
+                        }
+                      });
+                    },
+                    child: Text(selectedIds.length >= filtered.length
+                        ? 'Batalkan'
+                        : 'Pilih Semua'),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                        backgroundColor: Colors.red.shade700),
+                    onPressed: isBatchDeleting ? null : executeBatchDelete,
+                    icon: isBatchDeleting
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 2,
+                            ),
+                          )
+                        : const Icon(Icons.delete_sweep_outlined, size: 18),
+                    label: Text(isBatchDeleting
+                        ? 'Menghapus…'
+                        : 'Hapus (${selectedIds.length})'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
