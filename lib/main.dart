@@ -38,6 +38,7 @@ class SiParikApp extends StatelessWidget {
     switch (session.user?.role) {
       case 'admin':
         return AdminShell(session: session);
+      case 'petugas':
       case 'pengguna':
         return StaffShell(session: session);
       case 'pengaju':

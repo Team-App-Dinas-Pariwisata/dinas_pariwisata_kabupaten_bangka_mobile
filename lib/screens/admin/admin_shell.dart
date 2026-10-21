@@ -25,7 +25,7 @@ class _AdminShellState extends State<AdminShell> {
     'Kelola Petugas',
     'Pengaturan Portal',
     'Arsip Notifikasi',
-    'Status WhatsApp',
+    // 'Status WhatsApp',
   ];
 
   @override
@@ -151,11 +151,11 @@ class _AdminShellState extends State<AdminShell> {
   }
 
   IconData _icon(int i) => [
-        Icons.manage_accounts_outlined,
-        Icons.tune_outlined,
-        Icons.mark_email_unread_outlined,
-        Icons.chat_outlined,
-      ][i];
+    Icons.manage_accounts_outlined,
+    Icons.tune_outlined,
+    Icons.mark_email_unread_outlined,
+    Icons.chat_outlined,
+  ][i];
 }
 
 // ==========================================
@@ -206,12 +206,14 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
   }
 
   Future<void> remove(Map<String, dynamic> item) async {
-    final ok = await showDialog<bool>(
+    final ok =
+        await showDialog<bool>(
           context: context,
           builder: (_) => AlertDialog(
             title: const Text('Hapus pengguna?'),
             content: Text(
-                '${item['name']} tidak dapat login lagi setelah data dihapus.'),
+              '${item['name']} tidak dapat login lagi setelah data dihapus.',
+            ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
@@ -232,9 +234,9 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
         data: {'id': item['id']},
       );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${response['message']}')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('${response['message']}')));
       }
       load();
     } catch (e) {
@@ -392,9 +394,9 @@ class _UserFormState extends State<_UserForm> {
             )
           : await ApiClient.instance.post('/api/admin/users', data: data);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${response['message']}')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('${response['message']}')));
       Navigator.pop(context, true);
     } catch (e) {
       if (mounted) {
@@ -411,7 +413,11 @@ class _UserFormState extends State<_UserForm> {
   Widget build(BuildContext context) {
     return Padding(
       padding: EdgeInsets.fromLTRB(
-          18, 18, 18, 18 + MediaQuery.viewInsetsOf(context).bottom),
+        18,
+        18,
+        18,
+        18 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
       child: Form(
         key: key,
         child: ListView(
@@ -447,8 +453,9 @@ class _UserFormState extends State<_UserForm> {
               controller: password,
               obscureText: true,
               decoration: InputDecoration(
-                labelText:
-                    editing ? 'Kata sandi baru (opsional)' : 'Kata sandi',
+                labelText: editing
+                    ? 'Kata sandi baru (opsional)'
+                    : 'Kata sandi',
               ),
               validator: (v) {
                 if (!editing && (v ?? '').length < 8) {
@@ -566,9 +573,9 @@ class _AdminFeatureSettingsScreenState
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal mengubah setelan: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Gagal mengubah setelan: $e')));
       }
     } finally {
       if (mounted) setState(() => savingToggle = false);
@@ -593,15 +600,17 @@ class _AdminFeatureSettingsScreenState
         });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('${res['message'] ?? 'Pengaturan WhatsApp disimpan.'}'),
+            content: Text(
+              '${res['message'] ?? 'Pengaturan WhatsApp disimpan.'}',
+            ),
           ),
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal menyimpan WhatsApp: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Gagal menyimpan WhatsApp: $e')));
       }
     } finally {
       if (mounted) setState(() => savingWa = false);
@@ -644,8 +653,10 @@ class _AdminFeatureSettingsScreenState
                           color: Colors.red.shade50,
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: Icon(Icons.delete_sweep,
-                            color: Colors.red.shade700),
+                        child: Icon(
+                          Icons.delete_sweep,
+                          color: Colors.red.shade700,
+                        ),
                       ),
                       const SizedBox(width: 12),
                       const Expanded(
@@ -655,12 +666,16 @@ class _AdminFeatureSettingsScreenState
                             Text(
                               'Hapus Massal Pengajuan',
                               style: TextStyle(
-                                  fontSize: 16, fontWeight: FontWeight.bold),
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                             Text(
                               'Izinkan staf petugas menghapus banyak pengajuan sekaligus.',
                               style: TextStyle(
-                                  fontSize: 12, color: AppColors.inkSoft),
+                                fontSize: 12,
+                                color: AppColors.inkSoft,
+                              ),
                             ),
                           ],
                         ),
@@ -734,8 +749,10 @@ class _AdminFeatureSettingsScreenState
                           color: const Color(0xFFE8F5E9),
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: const Icon(Icons.chat_bubble_outline,
-                            color: Color(0xFF2E7D32)),
+                        child: const Icon(
+                          Icons.chat_bubble_outline,
+                          color: Color(0xFF2E7D32),
+                        ),
                       ),
                       const SizedBox(width: 12),
                       const Expanded(
@@ -745,12 +762,16 @@ class _AdminFeatureSettingsScreenState
                             Text(
                               'Konsultasi WhatsApp',
                               style: TextStyle(
-                                  fontSize: 16, fontWeight: FontWeight.bold),
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                             Text(
                               'Nomor resmi untuk tombol konsultasi cepat di aplikasi.',
                               style: TextStyle(
-                                  fontSize: 12, color: AppColors.inkSoft),
+                                fontSize: 12,
+                                color: AppColors.inkSoft,
+                              ),
                             ),
                           ],
                         ),
@@ -799,18 +820,20 @@ class _AdminFeatureSettingsScreenState
                                 )
                               : const Icon(Icons.save_outlined),
                           label: Text(
-                              savingWa ? 'Menyimpan…' : 'Simpan WhatsApp'),
+                            savingWa ? 'Menyimpan…' : 'Simpan WhatsApp',
+                          ),
                         ),
                       ),
-                      if (waPreviewUrl != null &&
-                          waPreviewUrl!.isNotEmpty) ...[
+                      if (waPreviewUrl != null && waPreviewUrl!.isNotEmpty) ...[
                         const SizedBox(width: 8),
                         OutlinedButton.icon(
                           onPressed: () async {
                             final uri = Uri.parse(waPreviewUrl!);
                             if (await canLaunchUrl(uri)) {
-                              await launchUrl(uri,
-                                  mode: LaunchMode.externalApplication);
+                              await launchUrl(
+                                uri,
+                                mode: LaunchMode.externalApplication,
+                              );
                             }
                           },
                           icon: const Icon(Icons.open_in_new, size: 16),
@@ -862,16 +885,15 @@ class _AdminNotificationsScreenState extends State<AdminNotificationsScreen> {
       error = null;
     });
     try {
-      final query = <String, dynamic>{
-        'page': 1,
-        'pageSize': 60,
-      };
+      final query = <String, dynamic>{'page': 1, 'pageSize': 60};
       if (search.trim().isNotEmpty) query['search'] = search.trim();
       if (roleFilter != 'all') query['role'] = roleFilter;
       if (jenisFilter != 'all') query['jenis'] = jenisFilter;
 
-      final res =
-          await ApiClient.instance.get('/api/admin/notifications', query: query);
+      final res = await ApiClient.instance.get(
+        '/api/admin/notifications',
+        query: query,
+      );
       if (mounted) {
         setState(() {
           items = res['data'] as List? ?? [];
@@ -901,10 +923,15 @@ class _AdminNotificationsScreenState extends State<AdminNotificationsScreen> {
           Text(
             '${value ?? 0}',
             style: TextStyle(
-                fontSize: 18, fontWeight: FontWeight.bold, color: color),
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: color,
+            ),
           ),
-          Text(label,
-              style: const TextStyle(fontSize: 10, color: AppColors.inkSoft)),
+          Text(
+            label,
+            style: const TextStyle(fontSize: 10, color: AppColors.inkSoft),
+          ),
         ],
       ),
     );
@@ -928,12 +955,16 @@ class _AdminNotificationsScreenState extends State<AdminNotificationsScreen> {
                   child: Text(
                     '${notif['judul'] ?? 'Notifikasi'}',
                     style: const TextStyle(
-                        fontSize: 18, fontWeight: FontWeight.bold),
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.paperBlue,
                     borderRadius: BorderRadius.circular(6),
@@ -941,9 +972,10 @@ class _AdminNotificationsScreenState extends State<AdminNotificationsScreen> {
                   child: Text(
                     '${notif['target_role'] ?? 'all'}'.toUpperCase(),
                     style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.tealDark),
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.tealDark,
+                    ),
                   ),
                 ),
               ],
@@ -960,8 +992,10 @@ class _AdminNotificationsScreenState extends State<AdminNotificationsScreen> {
             ),
             const SizedBox(height: 20),
             if (notif['referensi_tipe'] != null) ...[
-              const Text('Referensi Pengajuan:',
-                  style: TextStyle(fontWeight: FontWeight.bold)),
+              const Text(
+                'Referensi Pengajuan:',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
               const SizedBox(height: 4),
               Text(
                 'Tipe: ${notif['referensi_tipe']} • ID: ${notif['referensi_id']}',
@@ -1000,14 +1034,30 @@ class _AdminNotificationsScreenState extends State<AdminNotificationsScreen> {
             crossAxisSpacing: 8,
             childAspectRatio: 0.95,
             children: [
-              statBox('Total', stats['total'], Icons.notifications_none,
-                  AppColors.tealDark),
-              statBox('Baru', stats['pengajuanBaru'], Icons.inbox,
-                  Colors.blue.shade700),
-              statBox('Perbaikan', stats['pengajuanDiperbaiki'], Icons.edit_note,
-                  Colors.orange.shade800),
-              statBox('Verifikasi', stats['verifikasi'], Icons.verified_outlined,
-                  Colors.green.shade700),
+              statBox(
+                'Total',
+                stats['total'],
+                Icons.notifications_none,
+                AppColors.tealDark,
+              ),
+              statBox(
+                'Baru',
+                stats['pengajuanBaru'],
+                Icons.inbox,
+                Colors.blue.shade700,
+              ),
+              statBox(
+                'Perbaikan',
+                stats['pengajuanDiperbaiki'],
+                Icons.edit_note,
+                Colors.orange.shade800,
+              ),
+              statBox(
+                'Verifikasi',
+                stats['verifikasi'],
+                Icons.verified_outlined,
+                Colors.green.shade700,
+              ),
             ],
           ),
           const SizedBox(height: 14),
@@ -1087,8 +1137,7 @@ class _AdminNotificationsScreenState extends State<AdminNotificationsScreen> {
                   title: Text(
                     '${notif['judul'] ?? 'Notifikasi'}',
                     style: TextStyle(
-                      fontWeight:
-                          isRead ? FontWeight.normal : FontWeight.bold,
+                      fontWeight: isRead ? FontWeight.normal : FontWeight.bold,
                     ),
                   ),
                   subtitle: Text(
@@ -1164,8 +1213,9 @@ class _AdminWhatsAppScreenState extends State<AdminWhatsAppScreen> {
               child: const Text('Batal'),
             ),
             FilledButton(
-              style:
-                  FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.red.shade700,
+              ),
               onPressed: () => Navigator.pop(ctx, true),
               child: const Text('Ya, Reset Sesi'),
             ),
@@ -1180,8 +1230,10 @@ class _AdminWhatsAppScreenState extends State<AdminWhatsAppScreen> {
       final data = <String, dynamic>{'action': action};
       if (action == 'reset') data['confirmation'] = 'RESET';
 
-      final res =
-          await ApiClient.instance.post('/api/admin/whatsapp', data: data);
+      final res = await ApiClient.instance.post(
+        '/api/admin/whatsapp',
+        data: data,
+      );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -1192,9 +1244,9 @@ class _AdminWhatsAppScreenState extends State<AdminWhatsAppScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal menjalankan aksi: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Gagal menjalankan aksi: $e')));
       }
     } finally {
       if (mounted) setState(() => runningAction = false);
@@ -1269,12 +1321,15 @@ class _AdminWhatsAppScreenState extends State<AdminWhatsAppScreen> {
                     children: [
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 6),
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
                         decoration: BoxDecoration(
                           color: stateColor(state).withOpacity(0.12),
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
-                              color: stateColor(state).withOpacity(0.3)),
+                            color: stateColor(state).withOpacity(0.3),
+                          ),
                         ),
                         child: Row(
                           children: [
@@ -1302,14 +1357,18 @@ class _AdminWhatsAppScreenState extends State<AdminWhatsAppScreen> {
                       Text(
                         'Provider: $provider',
                         style: const TextStyle(
-                            fontSize: 12, color: AppColors.inkSoft),
+                          fontSize: 12,
+                          color: AppColors.inkSoft,
+                        ),
                       ),
                     ],
                   ),
                   const Divider(height: 24),
                   if (status['phone'] != null) ...[
-                    Text('Nomor Terhubung: ${status['phone']}',
-                        style: const TextStyle(fontWeight: FontWeight.bold)),
+                    Text(
+                      'Nomor Terhubung: ${status['phone']}',
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
                     const SizedBox(height: 4),
                   ],
                   if (status['name'] != null) ...[
@@ -1320,7 +1379,10 @@ class _AdminWhatsAppScreenState extends State<AdminWhatsAppScreen> {
                       '${status['error']}'.isNotEmpty) ...[
                     Text(
                       'Pesan: ${status['error']}',
-                      style: TextStyle(color: Colors.red.shade700, fontSize: 12),
+                      style: TextStyle(
+                        color: Colors.red.shade700,
+                        fontSize: 12,
+                      ),
                     ),
                     const SizedBox(height: 8),
                   ],
@@ -1330,8 +1392,10 @@ class _AdminWhatsAppScreenState extends State<AdminWhatsAppScreen> {
                     const SizedBox(height: 12),
                     const Text(
                       'Pindai QR ini melalui aplikasi WhatsApp di ponsel Anda:',
-                      style:
-                          TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     const SizedBox(height: 12),
                     Center(
@@ -1347,7 +1411,9 @@ class _AdminWhatsAppScreenState extends State<AdminWhatsAppScreen> {
                               child: Text(
                                 qrData,
                                 style: const TextStyle(
-                                    fontSize: 10, fontFamily: 'monospace'),
+                                  fontSize: 10,
+                                  fontFamily: 'monospace',
+                                ),
                               ),
                             ),
                     ),
@@ -1370,7 +1436,8 @@ class _AdminWhatsAppScreenState extends State<AdminWhatsAppScreen> {
                       Expanded(
                         child: FilledButton.icon(
                           style: FilledButton.styleFrom(
-                              backgroundColor: Colors.red.shade700),
+                            backgroundColor: Colors.red.shade700,
+                          ),
                           onPressed: runningAction
                               ? null
                               : () => triggerAction('reset'),

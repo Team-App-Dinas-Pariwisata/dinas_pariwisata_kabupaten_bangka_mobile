@@ -12,7 +12,7 @@ class StaffLoginScreen extends StatefulWidget {
 class _StaffLoginScreenState extends State<StaffLoginScreen> {
   final email = TextEditingController();
   final password = TextEditingController();
-  String role = 'pengguna';
+  String role = 'petugas';
   bool obscure = true;
 
   @override
@@ -34,7 +34,7 @@ class _StaffLoginScreenState extends State<StaffLoginScreen> {
       const Text('Portal Dinas Pariwisata Kabupaten Bangka', textAlign: TextAlign.center, style: TextStyle(color: AppColors.inkSoft)),
       const SizedBox(height: 24),
       SegmentedButton<String>(segments: const [
-        ButtonSegment(value:'pengguna', label:Text('Petugas'), icon:Icon(Icons.badge_outlined)),
+        ButtonSegment(value:'petugas', label:Text('Petugas'), icon:Icon(Icons.badge_outlined)),
         ButtonSegment(value:'admin', label:Text('Admin'), icon:Icon(Icons.admin_panel_settings_outlined)),
       ], selected:{role}, onSelectionChanged:(v)=>setState(()=>role=v.first)),
       const SizedBox(height: 18),

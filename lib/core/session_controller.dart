@@ -38,10 +38,11 @@ class SessionController extends ChangeNotifier {
     error = null;
     notifyListeners();
     try {
+      final normalizedRole = (role == 'pengguna') ? 'petugas' : role;
       final payload = await _api.post('/api/mobile/auth/login', data: {
         'email': email.trim().toLowerCase(),
         'password': password,
-        'role': role,
+        'role': normalizedRole,
       });
       await _applyLoginPayload(payload);
       return true;
