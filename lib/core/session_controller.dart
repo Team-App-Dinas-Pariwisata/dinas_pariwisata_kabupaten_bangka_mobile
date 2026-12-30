@@ -76,6 +76,13 @@ class SessionController extends ChangeNotifier {
       final payload = await _api.post('/api/mobile/auth/google', data: {'idToken': idToken});
       await _applyLoginPayload(payload);
       return true;
+    } on GoogleSignInException catch (e) {
+      if (e.code == GoogleSignInExceptionCode.canceled) {
+        error = 'Login Google dibatalkan.';
+      } else {
+        error = 'Google Sign-In gagal (${e.code.name}): ${e.description ?? e.toString()}';
+      }
+      return false;
     } catch (e) {
       error = e.toString();
       return false;
@@ -86,6 +93,9 @@ class SessionController extends ChangeNotifier {
   }
 
   Future<void> _applyLoginPayload(dynamic payload) async {
+    if (payload is! Map) {
+      throw ApiException('Respons server tidak valid. Pastikan API_BASE_URL menggunakan HTTPS.');
+    }
     final token = '${payload['token'] ?? ''}';
     if (token.isEmpty) throw ApiException('Server tidak mengembalikan token sesi mobile.');
     await _storage.write(key: 'session_token', value: token);

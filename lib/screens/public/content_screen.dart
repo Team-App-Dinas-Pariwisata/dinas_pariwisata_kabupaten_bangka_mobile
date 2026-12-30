@@ -21,57 +21,43 @@ class PublicInfoHubScreen extends StatelessWidget {
             title: 'Berita dan agenda Kabupaten Bangka.',
           ),
           const SizedBox(height: 14),
-          Card(
-            child: ListTile(
-              contentPadding: const EdgeInsets.all(18),
-              leading: const CircleAvatar(
-                backgroundColor: AppColors.paperBlue,
-                child: Icon(Icons.newspaper, color: AppColors.tealDark),
-              ),
-              title: const Text('Berita', style: TextStyle(fontWeight: FontWeight.w800)),
-              subtitle: const Text('Publikasi, kabar, dan informasi terbaru.'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const ContentListScreen(type: 'news')),
-              ),
+          AccentActionCard(
+            title: 'Berita',
+            subtitle: 'Publikasi, kabar, dan informasi terbaru.',
+            icon: Icons.newspaper,
+            color: AppColors.ocean,
+            softColor: AppColors.oceanSoft,
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const ContentListScreen(type: 'news')),
             ),
           ),
-          Card(
-            child: ListTile(
-              contentPadding: const EdgeInsets.all(18),
-              leading: const CircleAvatar(
-                backgroundColor: AppColors.paperBlue,
-                child: Icon(Icons.event, color: AppColors.tealDark),
-              ),
-              title: const Text('Acara', style: TextStyle(fontWeight: FontWeight.w800)),
-              subtitle: const Text('Agenda, kegiatan, dan event pariwisata.'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const ContentListScreen(type: 'event')),
-              ),
+          AccentActionCard(
+            title: 'Acara',
+            subtitle: 'Agenda, kegiatan, dan event pariwisata.',
+            icon: Icons.event,
+            color: AppColors.amber,
+            softColor: AppColors.amberSoft,
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const ContentListScreen(type: 'event')),
             ),
           ),
-          Card(
-            child: ListTile(
-              contentPadding: const EdgeInsets.all(18),
-              leading: const CircleAvatar(backgroundColor: AppColors.paperBlue, child: Icon(Icons.bar_chart, color: AppColors.tealDark)),
-              title: const Text('Statistik Ekraf', style: TextStyle(fontWeight: FontWeight.w800)),
-              subtitle: const Text('Sebaran pelaku Ekraf terverifikasi per kecamatan dan subsektor.'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EkrafStatisticsScreen())),
-            ),
+          AccentActionCard(
+            title: 'Statistik Ekraf',
+            subtitle: 'Sebaran pelaku Ekraf terverifikasi per kecamatan dan subsektor.',
+            icon: Icons.bar_chart,
+            color: AppColors.plum,
+            softColor: AppColors.plumSoft,
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EkrafStatisticsScreen())),
           ),
-          Card(
-            child: ListTile(
-              contentPadding: const EdgeInsets.all(18),
-              leading: const CircleAvatar(backgroundColor: AppColors.paperBlue, child: Icon(Icons.contact_phone_outlined, color: AppColors.tealDark)),
-              title: const Text('Kontak Kami', style: TextStyle(fontWeight: FontWeight.w800)),
-              subtitle: const Text('Alamat, jadwal kerja, email, dan telepon Dinas.'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PublicContactScreen())),
-            ),
+          AccentActionCard(
+            title: 'Kontak Kami',
+            subtitle: 'Alamat, jadwal kerja, email, dan telepon Dinas.',
+            icon: Icons.contact_phone_outlined,
+            color: AppColors.tealRich,
+            softColor: AppColors.tealRichSoft,
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PublicContactScreen())),
           ),
         ],
       ),

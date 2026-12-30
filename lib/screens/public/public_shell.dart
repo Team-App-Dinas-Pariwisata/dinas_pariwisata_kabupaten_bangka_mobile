@@ -180,12 +180,12 @@ class _HomePublicScreenState extends State<HomePublicScreen> {
           const SectionTitle(eyebrow: 'LAYANAN PUBLIK', title: 'Jelajahi Bangka dari satu aplikasi.'),
           const SizedBox(height: 12),
           GridView.count(
-            crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 1.55,
+            crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: 1.5,
             children: [
-              _Quick(icon: Icons.beach_access_outlined, label: 'Tempat Wisata', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TourismListScreen(kind:'tempat-wisata', title:'Tempat Wisata')))),
-              _Quick(icon: Icons.restaurant_outlined, label: 'Kuliner', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TourismListScreen(kind:'kuliner', title:'Kuliner')))),
-              _Quick(icon: Icons.hotel_outlined, label: 'Hotel', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TourismListScreen(kind:'hotel', title:'Hotel')))),
-              _Quick(icon: Icons.pets_outlined, label: 'Satwa Endemik', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TourismListScreen(kind:'satwa-endemik', title:'Satwa Endemik')))),
+              _Quick(icon: Icons.beach_access_outlined, label: 'Tempat Wisata', color: AppColors.ocean, softColor: AppColors.oceanSoft, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TourismListScreen(kind:'tempat-wisata', title:'Tempat Wisata')))),
+              _Quick(icon: Icons.restaurant_outlined, label: 'Kuliner', color: AppColors.coral, softColor: AppColors.coralSoft, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TourismListScreen(kind:'kuliner', title:'Kuliner')))),
+              _Quick(icon: Icons.hotel_outlined, label: 'Hotel', color: AppColors.indigo, softColor: AppColors.indigoSoft, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TourismListScreen(kind:'hotel', title:'Hotel')))),
+              _Quick(icon: Icons.pets_outlined, label: 'Satwa Endemik', color: AppColors.emerald, softColor: AppColors.emeraldSoft, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TourismListScreen(kind:'satwa-endemik', title:'Satwa Endemik')))),
             ],
           ),
           const SizedBox(height: 24),
@@ -318,17 +318,186 @@ class _Hero extends StatelessWidget {
 }
 
 class _Quick extends StatelessWidget {
-  final IconData icon; final String label; final VoidCallback onTap;
-  const _Quick({required this.icon,required this.label,required this.onTap});
-  @override Widget build(BuildContext context) => Card(child: InkWell(borderRadius:BorderRadius.circular(18),onTap:onTap,child:Padding(padding:const EdgeInsets.all(14),child:Row(children:[Container(width:42,height:42,decoration:BoxDecoration(color:AppColors.paperBlue,borderRadius:BorderRadius.circular(12)),child:Icon(icon,color:AppColors.tealDark)),const SizedBox(width:10),Expanded(child:Text(label,style:const TextStyle(fontWeight:FontWeight.w700)))]))));
+  final IconData icon;
+  final String label;
+  final Color color;
+  final Color softColor;
+  final VoidCallback onTap;
+  const _Quick({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.softColor,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Colors.white, softColor],
+          ),
+          border: Border.all(color: color.withValues(alpha: 0.28), width: 1.2),
+          boxShadow: [
+            BoxShadow(
+              color: color.withValues(alpha: 0.14),
+              blurRadius: 12,
+              offset: const Offset(0, 5),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(18),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: color,
+                      borderRadius: BorderRadius.circular(13),
+                      boxShadow: [
+                        BoxShadow(
+                          color: color.withValues(alpha: 0.35),
+                          blurRadius: 8,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    child: Icon(icon, color: Colors.white, size: 22),
+                  ),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.ink,
+                        fontSize: 13.5,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
 }
 
 class _FeatureCard extends StatelessWidget {
-  final Map<String,dynamic> item; const _FeatureCard({required this.item});
-  @override Widget build(BuildContext context) { final image=absoluteUrl('${item['image']??''}'); return SizedBox(width:220,child:Card(clipBehavior:Clip.antiAlias,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    SizedBox(height:94,width:double.infinity,child:image.isEmpty?Container(color:AppColors.paperBlue,child:const Icon(Icons.storefront,size:36)):ResilientNetworkImage(image,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Container(color:AppColors.paperBlue,child:const Icon(Icons.storefront)))),
-    Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('${item['title']??'-'}',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w800)),const SizedBox(height:4),Text(_directoryTypeLabel('${item['type']??''}', '${item['category']??item['subtitle']??''}'),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:12,color:AppColors.inkSoft)),const SizedBox(height:4),Text('${item['location']??''}',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11,color:AppColors.inkSoft))]))
-  ]))); }
+  final Map<String, dynamic> item;
+  const _FeatureCard({required this.item});
+
+  Color _typeColor(String type) {
+    if (type == 'sdm') return AppColors.ocean;
+    if (type == 'komunitas') return AppColors.plum;
+    return AppColors.tealRich;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final image = absoluteUrl('${item['image'] ?? ''}');
+    final type = '${item['type'] ?? ''}';
+    final accent = _typeColor(type);
+    return SizedBox(
+      width: 224,
+      child: Card(
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: accent.withValues(alpha: 0.25), width: 1.2),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              height: 94,
+              width: double.infinity,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  image.isEmpty
+                      ? Container(
+                          color: accent.withValues(alpha: 0.12),
+                          child: Icon(Icons.storefront, size: 36, color: accent),
+                        )
+                      : ResilientNetworkImage(
+                          image,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Container(
+                            color: accent.withValues(alpha: 0.12),
+                            child: Icon(Icons.storefront, color: accent),
+                          ),
+                        ),
+                  Positioned(
+                    top: 8,
+                    left: 8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: accent,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        type == 'sdm'
+                            ? 'SDM'
+                            : type == 'komunitas'
+                                ? 'Komunitas'
+                                : 'Ekraf',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${item['title'] ?? '-'}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    _directoryTypeLabel('${item['type'] ?? ''}', '${item['category'] ?? item['subtitle'] ?? ''}'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, color: accent, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${item['location'] ?? ''}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 11, color: AppColors.inkSoft),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 String _directoryTypeLabel(String type, String detail) {
@@ -341,12 +510,98 @@ String _directoryTypeLabel(String type, String detail) {
   return d.isEmpty ? label : '$label • $d';
 }
 
-class _NewsRow extends StatelessWidget { final Map<String,dynamic> item; const _NewsRow({required this.item});
-  @override Widget build(BuildContext context)=>Card(child:ListTile(contentPadding:const EdgeInsets.all(12),leading:_Thumb(url:'${item['foto_utama']??''}',icon:Icons.newspaper),title:Text('${item['judul']??'-'}',maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w700)),subtitle:Text('${item['nama_kategori']??''} • ${displayDate(item['tanggal_publikasi'])}',maxLines:1),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>ContentDetailScreen(type:'news',slug:'${item['slug']??''}'))))); }
-class _EventRow extends StatelessWidget { final Map<String,dynamic> item; const _EventRow({required this.item});
-  @override Widget build(BuildContext context)=>Card(child:ListTile(contentPadding:const EdgeInsets.all(12),leading:_Thumb(url:'${item['foto_utama']??''}',icon:Icons.event),title:Text('${item['nama_acara']??'-'}',maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w700)),subtitle:Text('${displayDate(item['tanggal_mulai'])} • ${item['nama_lokasi']??item['jenis_pelaksanaan']??''}',maxLines:1),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>ContentDetailScreen(type:'event',slug:'${item['slug']??''}'))))); }
-class _Thumb extends StatelessWidget { final String url; final IconData icon; const _Thumb({required this.url,required this.icon});
-  @override Widget build(BuildContext context){final u=absoluteUrl(url);return ClipRRect(borderRadius:BorderRadius.circular(10),child:SizedBox(width:62,height:62,child:u.isEmpty?Container(color:AppColors.paperBlue,child:Icon(icon)):ResilientNetworkImage(u,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Container(color:AppColors.paperBlue,child:Icon(icon)))));}}
+class _NewsRow extends StatelessWidget {
+  final Map<String, dynamic> item;
+  const _NewsRow({required this.item});
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Card(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: BorderSide(color: AppColors.ocean.withValues(alpha: 0.22)),
+          ),
+          child: ListTile(
+            contentPadding: const EdgeInsets.all(12),
+            leading: _Thumb(url: '${item['foto_utama'] ?? ''}', icon: Icons.newspaper, accent: AppColors.ocean),
+            title: Text(
+              '${item['judul'] ?? '-'}',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
+            subtitle: Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                '${item['nama_kategori'] ?? 'Berita'} • ${displayDate(item['tanggal_publikasi'])}',
+                maxLines: 1,
+                style: const TextStyle(color: AppColors.ocean, fontWeight: FontWeight.w700, fontSize: 12),
+              ),
+            ),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ContentDetailScreen(type: 'news', slug: '${item['slug'] ?? ''}'))),
+          ),
+        ),
+      );
+}
+
+class _EventRow extends StatelessWidget {
+  final Map<String, dynamic> item;
+  const _EventRow({required this.item});
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Card(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: BorderSide(color: AppColors.amber.withValues(alpha: 0.28)),
+          ),
+          child: ListTile(
+            contentPadding: const EdgeInsets.all(12),
+            leading: _Thumb(url: '${item['foto_utama'] ?? ''}', icon: Icons.event, accent: AppColors.amber),
+            title: Text(
+              '${item['nama_acara'] ?? '-'}',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
+            subtitle: Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                '${displayDate(item['tanggal_mulai'])} • ${item['nama_lokasi'] ?? item['jenis_pelaksanaan'] ?? ''}',
+                maxLines: 1,
+                style: const TextStyle(color: AppColors.amber, fontWeight: FontWeight.w700, fontSize: 12),
+              ),
+            ),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ContentDetailScreen(type: 'event', slug: '${item['slug'] ?? ''}'))),
+          ),
+        ),
+      );
+}
+
+class _Thumb extends StatelessWidget {
+  final String url;
+  final IconData icon;
+  final Color accent;
+  const _Thumb({required this.url, required this.icon, this.accent = AppColors.tealDark});
+  @override
+  Widget build(BuildContext context) {
+    final u = absoluteUrl(url);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: SizedBox(
+        width: 62,
+        height: 62,
+        child: u.isEmpty
+            ? Container(color: accent.withValues(alpha: 0.14), child: Icon(icon, color: accent))
+            : ResilientNetworkImage(
+                u,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Container(color: accent.withValues(alpha: 0.14), child: Icon(icon, color: accent)),
+              ),
+      ),
+    );
+  }
+}
 
 class PublicAccountScreen extends StatelessWidget {
   final SessionController session;
@@ -359,11 +614,75 @@ class PublicAccountScreen extends StatelessWidget {
     required this.onOpenSupport,
   });
 
-  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Akun')),body:ListView(padding:const EdgeInsets.all(16),children:[
-    Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(color:AppColors.portalNavy,borderRadius:BorderRadius.circular(24)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Icon(Icons.account_circle_outlined,color:Colors.white,size:46),const SizedBox(height:12),const Text('Masuk ke SI PARIK BANGKA',style:TextStyle(color:Colors.white,fontSize:24,fontWeight:FontWeight.w800)),const SizedBox(height:8),const Text('Petugas mengelola data dan verifikasi. Masyarakat memakai akun Google untuk membuat serta memantau pengajuan.',style:TextStyle(color:Colors.white70,height:1.4)),const SizedBox(height:16),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>StaffLoginScreen(session:session))),icon:const Icon(Icons.badge_outlined),label:const Text('Masuk Petugas / Admin'),style:FilledButton.styleFrom(backgroundColor:AppColors.teal))),const SizedBox(height:8),SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>ApplicantLoginScreen(session:session))),icon:const Icon(Icons.login,color:Colors.white),label:const Text('Masuk sebagai Pengaju',style:TextStyle(color:Colors.white)),style:OutlinedButton.styleFrom(side:const BorderSide(color:Colors.white54))))])),
-    const SizedBox(height:16),
-    Card(child:Column(children:[ListTile(leading:unreadChatCount > 0 ? Badge(label:Text(unreadChatCount > 99 ? '99+' : '$unreadChatCount'),child:const Icon(Icons.support_agent)) : const Icon(Icons.support_agent),title:const Text('Pojok Bincang'),subtitle:const Text('Chat dengan petugas atau asisten AI'),trailing:const Icon(Icons.chevron_right),onTap:onOpenSupport),const Divider(height:1),ListTile(leading:const Icon(Icons.info_outline),title:const Text('Tentang aplikasi'),subtitle:Text('${AppConfig.appName} • ${AppConfig.regionName}'))])),
-  ]));
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('Akun')),
+        body: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            RoleHeroBanner(
+              badge: 'AKSES PORTAL',
+              title: 'Masuk ke SI PARIK BANGKA',
+              subtitle: 'Petugas mengelola data dan verifikasi. Masyarakat memakai akun Google untuk membuat serta memantau pengajuan.',
+              icon: Icons.account_circle_outlined,
+              gradientColors: const [AppColors.portalNavy2, AppColors.portalNavy, AppColors.ocean],
+              bottom: Column(
+                children: [
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => StaffLoginScreen(session: session))),
+                      icon: const Icon(Icons.badge_outlined),
+                      label: const Text('Masuk Petugas / Admin'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: AppColors.portalNavy,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ApplicantLoginScreen(session: session))),
+                      icon: const Icon(Icons.login, color: Colors.white),
+                      label: const Text('Masuk sebagai Pengaju', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(color: Colors.white.withValues(alpha: 0.55)),
+                        minimumSize: const Size(44, 48),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+            AccentActionCard(
+              title: 'Pojok Bincang',
+              subtitle: 'Chat dengan petugas atau asisten AI',
+              icon: Icons.support_agent,
+              color: AppColors.tealRich,
+              softColor: AppColors.tealRichSoft,
+              trailing: unreadChatCount > 0
+                  ? Badge(
+                      label: Text(unreadChatCount > 99 ? '99+' : '$unreadChatCount'),
+                      child: const Icon(Icons.chevron_right, color: AppColors.tealRich),
+                    )
+                  : null,
+              onTap: onOpenSupport,
+            ),
+            AccentActionCard(
+              title: 'Tentang aplikasi',
+              subtitle: '${AppConfig.appName} • ${AppConfig.regionName}',
+              icon: Icons.info_outline,
+              color: AppColors.indigo,
+              softColor: AppColors.indigoSoft,
+              trailing: const SizedBox.shrink(),
+            ),
+          ],
+        ),
+      );
 }
 
 String absoluteUrl(String value) {

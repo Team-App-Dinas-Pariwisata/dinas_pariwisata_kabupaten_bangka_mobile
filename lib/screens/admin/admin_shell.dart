@@ -72,6 +72,13 @@ class _AdminShellState extends State<AdminShell> {
 
     return Scaffold(
       appBar: AppBar(
+        backgroundColor: AppColors.portalNavy,
+        foregroundColor: Colors.white,
+        titleTextStyle: const TextStyle(
+          color: Colors.white,
+          fontSize: 19,
+          fontWeight: FontWeight.w800,
+        ),
         title: Text(_labels[index]),
         leading: Builder(
           builder: (context) => IconButton(
@@ -97,53 +104,77 @@ class _AdminShellState extends State<AdminShell> {
         ],
       ),
       drawer: Drawer(
-        child: SafeArea(
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(18),
-                child: Row(
-                  children: [
-                    Image.asset('assets/images/logo.png', height: 42),
-                    const SizedBox(width: 10),
-                    const Expanded(
-                      child: Text(
-                        'ADMINISTRATOR\nSI PARIK BANGKA',
+        backgroundColor: Colors.white,
+        child: Column(
+          children: [
+            RoleDrawerHeader(
+              roleLabel: 'Administrator',
+              title: 'SI PARIK BANGKA',
+              subtitle: widget.session.user?.email ?? 'Panel Kontrol Portal',
+              gradientColors: const [
+                AppColors.portalNavy2,
+                AppColors.portalNavy,
+                AppColors.indigo,
+              ],
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: ListView.builder(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                itemCount: _labels.length,
+                itemBuilder: (_, i) {
+                  final selected = index == i;
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 4),
+                    decoration: BoxDecoration(
+                      color: selected ? AppColors.indigoSoft : Colors.transparent,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: ListTile(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      selected: selected,
+                      selectedColor: AppColors.indigo,
+                      leading: Icon(
+                        _icon(i),
+                        color: selected ? AppColors.indigo : AppColors.inkSoft,
+                      ),
+                      title: Text(
+                        _labels[i],
                         style: TextStyle(
-                          fontWeight: FontWeight.w900,
-                          height: 1.1,
+                          fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                          color: selected ? AppColors.indigo : AppColors.ink,
                         ),
                       ),
+                      onTap: () {
+                        Navigator.pop(context);
+                        setState(() => index = i);
+                      },
                     ),
-                  ],
-                ),
+                  );
+                },
               ),
-              const Divider(height: 1),
-              Expanded(
-                child: ListView.builder(
-                  itemCount: _labels.length,
-                  itemBuilder: (_, i) => ListTile(
-                    selected: index == i,
-                    leading: Icon(_icon(i)),
-                    title: Text(_labels[i]),
-                    onTap: () {
-                      Navigator.pop(context);
-                      setState(() => index = i);
-                    },
+            ),
+            const Divider(height: 1),
+            SafeArea(
+              top: false,
+              child: ListTile(
+                leading: const Icon(Icons.logout, color: AppColors.danger),
+                title: const Text(
+                  'Keluar',
+                  style: TextStyle(
+                    color: AppColors.danger,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-              ),
-              const Divider(height: 1),
-              ListTile(
-                leading: const Icon(Icons.logout, color: AppColors.danger),
-                title: const Text('Keluar'),
                 onTap: () async {
                   Navigator.pop(context);
                   await widget.session.logout();
                 },
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
       body: IndexedStack(index: index, children: pages),
@@ -259,18 +290,40 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
               .contains(q);
     }).toList();
 
+    final activeCount = items
+        .where((x) => (x as Map)['status'] == 'active')
+        .length;
+    final inactiveCount = items.length - activeCount;
+
     return Stack(
       children: [
         RefreshIndicator(
           onRefresh: load,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
             children: [
-              const SectionTitle(
-                eyebrow: 'ADMINISTRATOR',
-                title: 'Akun petugas operasional',
+              RoleHeroBanner(
+                badge: 'Administrator',
+                title: 'Akun Petugas Operasional',
+                subtitle:
+                    'Kelola akses staf verifikator dan pengelola konten SI PARIK BANGKA.',
+                icon: Icons.admin_panel_settings_outlined,
+                gradientColors: const [
+                  AppColors.portalNavy2,
+                  AppColors.portalNavy,
+                  AppColors.indigo,
+                ],
+                bottom: Row(
+                  children: [
+                    _miniMetric('Total', '${items.length}'),
+                    const SizedBox(width: 10),
+                    _miniMetric('Aktif', '$activeCount'),
+                    const SizedBox(width: 10),
+                    _miniMetric('Nonaktif', '$inactiveCount'),
+                  ],
+                ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               TextField(
                 onChanged: (v) => setState(() => search = v),
                 decoration: const InputDecoration(
@@ -278,7 +331,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                   hintText: 'Cari nama, email, atau telepon',
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               if (loading)
                 loadingView()
               else if (error != null)
@@ -296,27 +349,130 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                   final initial = rawName.isEmpty
                       ? '?'
                       : rawName.substring(0, 1).toUpperCase();
-                  return Card(
-                    child: ListTile(
-                      leading: CircleAvatar(child: Text(initial)),
-                      title: Text(
-                        '${item['name'] ?? '-'}',
-                        style: const TextStyle(fontWeight: FontWeight.w800),
+                  final isActive = item['status'] == 'active';
+                  final accent = isActive ? AppColors.emerald : AppColors.rose;
+                  final soft = isActive ? AppColors.emeraldSoft : AppColors.roseSoft;
+
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 11),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(18),
+                      gradient: LinearGradient(
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
+                        colors: [Colors.white, soft.withValues(alpha: 0.45)],
                       ),
-                      subtitle: Text(
-                        '${item['email'] ?? ''}\n${item['phone'] ?? '-'} • ${item['status'] == 'active' ? 'Aktif' : 'Nonaktif'}',
+                      border: Border.all(
+                        color: accent.withValues(alpha: 0.25),
+                        width: 1.2,
                       ),
-                      isThreeLine: true,
-                      onTap: () => open(item),
-                      trailing: PopupMenuButton<String>(
-                        onSelected: (value) {
-                          if (value == 'edit') open(item);
-                          if (value == 'delete') remove(item);
-                        },
-                        itemBuilder: (_) => const [
-                          PopupMenuItem(value: 'edit', child: Text('Edit')),
-                          PopupMenuItem(value: 'delete', child: Text('Hapus')),
-                        ],
+                      boxShadow: [
+                        BoxShadow(
+                          color: accent.withValues(alpha: 0.10),
+                          blurRadius: 10,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Material(
+                      color: Colors.transparent,
+                      borderRadius: BorderRadius.circular(18),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () => open(item),
+                        child: IntrinsicHeight(
+                          child: Row(
+                            children: [
+                              Container(width: 5, color: accent),
+                              Expanded(
+                                child: ListTile(
+                                  contentPadding: const EdgeInsets.fromLTRB(
+                                    14,
+                                    8,
+                                    6,
+                                    8,
+                                  ),
+                                  leading: CircleAvatar(
+                                    radius: 22,
+                                    backgroundColor: accent,
+                                    foregroundColor: Colors.white,
+                                    child: Text(
+                                      initial,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 16,
+                                      ),
+                                    ),
+                                  ),
+                                  title: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          '${item['name'] ?? '-'}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 15.5,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 3,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: soft,
+                                          borderRadius: BorderRadius.circular(999),
+                                          border: Border.all(
+                                            color: accent.withValues(alpha: 0.35),
+                                          ),
+                                        ),
+                                        child: Text(
+                                          isActive ? 'Aktif' : 'Nonaktif',
+                                          style: TextStyle(
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: accent,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  subtitle: Padding(
+                                    padding: const EdgeInsets.only(top: 4),
+                                    child: Text(
+                                      '${item['email'] ?? ''}\n${item['phone'] ?? '-'}',
+                                      style: const TextStyle(
+                                        color: AppColors.inkSoft,
+                                        height: 1.35,
+                                      ),
+                                    ),
+                                  ),
+                                  isThreeLine: true,
+                                  trailing: PopupMenuButton<String>(
+                                    onSelected: (value) {
+                                      if (value == 'edit') open(item);
+                                      if (value == 'delete') remove(item);
+                                    },
+                                    itemBuilder: (_) => const [
+                                      PopupMenuItem(
+                                        value: 'edit',
+                                        child: Text('Edit'),
+                                      ),
+                                      PopupMenuItem(
+                                        value: 'delete',
+                                        child: Text('Hapus'),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   );
@@ -328,12 +484,47 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
           bottom: 16,
           right: 16,
           child: FloatingActionButton.extended(
+            backgroundColor: AppColors.indigo,
             onPressed: () => open(),
             icon: const Icon(Icons.person_add_alt_1),
             label: const Text('Tambah Petugas'),
           ),
         ),
       ],
+    );
+  }
+
+  Widget _miniMetric(String label, String value) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              value,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w900,
+                fontSize: 18,
+              ),
+            ),
+            Text(
+              label,
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.8),
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -632,14 +823,41 @@ class _AdminFeatureSettingsScreenState
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const SectionTitle(
-            eyebrow: 'PORTAL CONTROL',
+          const RoleHeroBanner(
+            badge: 'Portal Control',
             title: 'Kebijakan Akses & Integrasi',
+            subtitle:
+                'Atur hak hapus massal petugas serta kanal konsultasi WhatsApp resmi portal.',
+            icon: Icons.tune_rounded,
+            gradientColors: [
+              AppColors.portalNavy2,
+              AppColors.portalNavy,
+              AppColors.plum,
+            ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
 
           // Card 1: Hapus Massal Petugas
-          Card(
+          Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Colors.white, AppColors.roseSoft],
+              ),
+              border: Border.all(
+                color: AppColors.rose.withValues(alpha: 0.28),
+                width: 1.2,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.rose.withValues(alpha: 0.12),
+                  blurRadius: 14,
+                  offset: const Offset(0, 5),
+                ),
+              ],
+            ),
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -648,14 +866,21 @@ class _AdminFeatureSettingsScreenState
                   Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.all(8),
+                        padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: Colors.red.shade50,
-                          borderRadius: BorderRadius.circular(8),
+                          color: AppColors.rose,
+                          borderRadius: BorderRadius.circular(12),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.rose.withValues(alpha: 0.35),
+                              blurRadius: 8,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
                         ),
-                        child: Icon(
+                        child: const Icon(
                           Icons.delete_sweep,
-                          color: Colors.red.shade700,
+                          color: Colors.white,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -667,7 +892,7 @@ class _AdminFeatureSettingsScreenState
                               'Hapus Massal Pengajuan',
                               style: TextStyle(
                                 fontSize: 16,
-                                fontWeight: FontWeight.bold,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
                             Text(
@@ -682,22 +907,21 @@ class _AdminFeatureSettingsScreenState
                       ),
                       Switch(
                         value: massDeleteEnabled,
+                        activeThumbColor: AppColors.emerald,
                         onChanged: savingToggle ? null : toggleMassDelete,
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                   Container(
-                    padding: const EdgeInsets.all(10),
+                    padding: const EdgeInsets.all(11),
                     decoration: BoxDecoration(
-                      color: massDeleteEnabled
-                          ? Colors.green.shade50
-                          : Colors.amber.shade50,
-                      borderRadius: BorderRadius.circular(8),
+                      color: Colors.white.withValues(alpha: 0.9),
+                      borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: massDeleteEnabled
-                            ? Colors.green.shade200
-                            : Colors.amber.shade200,
+                            ? AppColors.emerald.withValues(alpha: 0.4)
+                            : AppColors.amber.withValues(alpha: 0.45),
                       ),
                     ),
                     child: Row(
@@ -708,8 +932,8 @@ class _AdminFeatureSettingsScreenState
                               : Icons.warning_amber_rounded,
                           size: 18,
                           color: massDeleteEnabled
-                              ? Colors.green.shade800
-                              : Colors.amber.shade800,
+                              ? AppColors.emerald
+                              : AppColors.amber,
                         ),
                         const SizedBox(width: 8),
                         Expanded(
@@ -719,9 +943,10 @@ class _AdminFeatureSettingsScreenState
                                 : 'Status: NONAKTIF. Tombol hapus massal disembunyikan dan dicegah oleh backend.',
                             style: TextStyle(
                               fontSize: 12,
+                              fontWeight: FontWeight.w600,
                               color: massDeleteEnabled
-                                  ? Colors.green.shade900
-                                  : Colors.amber.shade900,
+                                  ? AppColors.emerald
+                                  : AppColors.amber,
                             ),
                           ),
                         ),
@@ -735,7 +960,26 @@ class _AdminFeatureSettingsScreenState
           const SizedBox(height: 16),
 
           // Card 2: Pengaturan WhatsApp Chat Publik
-          Card(
+          Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Colors.white, AppColors.emeraldSoft],
+              ),
+              border: Border.all(
+                color: AppColors.emerald.withValues(alpha: 0.30),
+                width: 1.2,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.emerald.withValues(alpha: 0.12),
+                  blurRadius: 14,
+                  offset: const Offset(0, 5),
+                ),
+              ],
+            ),
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -744,14 +988,21 @@ class _AdminFeatureSettingsScreenState
                   Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.all(8),
+                        padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFE8F5E9),
-                          borderRadius: BorderRadius.circular(8),
+                          color: AppColors.emerald,
+                          borderRadius: BorderRadius.circular(12),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.emerald.withValues(alpha: 0.35),
+                              blurRadius: 8,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
                         ),
                         child: const Icon(
                           Icons.chat_bubble_outline,
-                          color: Color(0xFF2E7D32),
+                          color: Colors.white,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -763,7 +1014,7 @@ class _AdminFeatureSettingsScreenState
                               'Konsultasi WhatsApp',
                               style: TextStyle(
                                 fontSize: 16,
-                                fontWeight: FontWeight.bold,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
                             Text(
@@ -778,6 +1029,7 @@ class _AdminFeatureSettingsScreenState
                       ),
                       Switch(
                         value: waEnabled,
+                        activeThumbColor: AppColors.emerald,
                         onChanged: (v) => setState(() => waEnabled = v),
                       ),
                     ],
@@ -808,6 +1060,9 @@ class _AdminFeatureSettingsScreenState
                     children: [
                       Expanded(
                         child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.emerald,
+                          ),
                           onPressed: savingWa ? null : saveWhatsAppSettings,
                           icon: savingWa
                               ? const SizedBox(
@@ -909,28 +1164,53 @@ class _AdminNotificationsScreenState extends State<AdminNotificationsScreen> {
 
   Widget statBox(String label, dynamic value, IconData icon, Color color) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.08),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withOpacity(0.2)),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Colors.white, color.withValues(alpha: 0.14)],
+        ),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withValues(alpha: 0.30), width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: color.withValues(alpha: 0.12),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Icon(icon, size: 18, color: color),
-          const SizedBox(height: 4),
+          Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(icon, size: 16, color: Colors.white),
+          ),
           Text(
             '${value ?? 0}',
             style: TextStyle(
               fontSize: 18,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w900,
               color: color,
             ),
           ),
           Text(
             label,
-            style: const TextStyle(fontSize: 10, color: AppColors.inkSoft),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              color: AppColors.inkSoft,
+            ),
           ),
         ],
       ),
@@ -1020,11 +1300,19 @@ class _AdminNotificationsScreenState extends State<AdminNotificationsScreen> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const SectionTitle(
-            eyebrow: 'AUDIT & RIWAYAT',
+          const RoleHeroBanner(
+            badge: 'Audit & Riwayat',
             title: 'Arsip Notifikasi Sistem',
+            subtitle:
+                'Pantau seluruh riwayat notifikasi pengajuan, perbaikan, dan verifikasi.',
+            icon: Icons.mark_email_unread_outlined,
+            gradientColors: [
+              AppColors.portalNavy2,
+              AppColors.portalNavy,
+              AppColors.ocean,
+            ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
 
           // Stat boxes
           GridView.count(
@@ -1032,31 +1320,31 @@ class _AdminNotificationsScreenState extends State<AdminNotificationsScreen> {
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             crossAxisSpacing: 8,
-            childAspectRatio: 0.95,
+            childAspectRatio: 0.88,
             children: [
               statBox(
                 'Total',
                 stats['total'],
                 Icons.notifications_none,
-                AppColors.tealDark,
+                AppColors.indigo,
               ),
               statBox(
                 'Baru',
                 stats['pengajuanBaru'],
                 Icons.inbox,
-                Colors.blue.shade700,
+                AppColors.ocean,
               ),
               statBox(
                 'Perbaikan',
                 stats['pengajuanDiperbaiki'],
                 Icons.edit_note,
-                Colors.orange.shade800,
+                AppColors.amber,
               ),
               statBox(
                 'Verifikasi',
                 stats['verifikasi'],
                 Icons.verified_outlined,
-                Colors.green.shade700,
+                AppColors.emerald,
               ),
             ],
           ),
@@ -1121,32 +1409,59 @@ class _AdminNotificationsScreenState extends State<AdminNotificationsScreen> {
               final notif = Map<String, dynamic>.from(x as Map);
               final role = '${notif['target_role'] ?? 'all'}';
               final isRead = '${notif['is_read']}' == '1';
+              final roleColor = role == 'admin'
+                  ? AppColors.plum
+                  : role == 'petugas'
+                      ? AppColors.ocean
+                      : role == 'pengaju'
+                          ? AppColors.tealRich
+                          : AppColors.indigo;
 
-              return Card(
-                child: ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: isRead
-                        ? Colors.grey.shade200
-                        : AppColors.paperBlue,
-                    child: Icon(
-                      Icons.notifications,
-                      size: 20,
-                      color: isRead ? Colors.grey : AppColors.tealDark,
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Card(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(
+                      color: isRead
+                          ? AppColors.portalBorder
+                          : roleColor.withValues(alpha: 0.45),
+                      width: isRead ? 1 : 1.4,
                     ),
                   ),
-                  title: Text(
-                    '${notif['judul'] ?? 'Notifikasi'}',
-                    style: TextStyle(
-                      fontWeight: isRead ? FontWeight.normal : FontWeight.bold,
+                  color: isRead
+                      ? Colors.white
+                      : roleColor.withValues(alpha: 0.05),
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 6,
                     ),
+                    leading: CircleAvatar(
+                      backgroundColor: isRead
+                          ? roleColor.withValues(alpha: 0.14)
+                          : roleColor,
+                      child: Icon(
+                        Icons.notifications,
+                        size: 20,
+                        color: isRead ? roleColor : Colors.white,
+                      ),
+                    ),
+                    title: Text(
+                      '${notif['judul'] ?? 'Notifikasi'}',
+                      style: TextStyle(
+                        fontWeight: isRead ? FontWeight.w700 : FontWeight.w900,
+                      ),
+                    ),
+                    subtitle: Text(
+                      '${notif['pesan'] ?? ''}\n${displayDate(notif['created_at'])} • Role: ${role.toUpperCase()}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: AppColors.inkSoft),
+                    ),
+                    isThreeLine: true,
+                    onTap: () => showDetail(notif),
                   ),
-                  subtitle: Text(
-                    '${notif['pesan'] ?? ''}\n${displayDate(notif['created_at'])} • Role: $role',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  isThreeLine: true,
-                  onTap: () => showDetail(notif),
                 ),
               );
             }),

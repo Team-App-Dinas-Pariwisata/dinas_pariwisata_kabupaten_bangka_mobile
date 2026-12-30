@@ -77,6 +77,13 @@ class _ApplicantShellState extends State<ApplicantShell> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
+          backgroundColor: AppColors.portalNavy,
+          foregroundColor: Colors.white,
+          titleTextStyle: const TextStyle(
+            color: Colors.white,
+            fontSize: 19,
+            fontWeight: FontWeight.w800,
+          ),
           title: Text(_titles[index]),
           actions: [
             IconButton(
@@ -202,39 +209,69 @@ class _ApplicantDashboardScreenState extends State<ApplicantDashboardScreen> {
     if (done == true) await load();
   }
 
+  Color _statusAccent(String status) {
+    final s = status.toLowerCase();
+    if (s.contains('disetujui')) return AppColors.emerald;
+    if (s.contains('ditolak')) return AppColors.rose;
+    if (s.contains('perbaikan')) return AppColors.amber;
+    return AppColors.ocean;
+  }
+
   @override
   Widget build(BuildContext context) => RefreshIndicator(
         onRefresh: load,
         child: loading
             ? loadingView()
             : ListView(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 100),
                 children: [
                   if (error != null)
                     errorView(error!, retry: load)
                   else ...[
-                    Text(
-                      'Halo, ${widget.session.user?.name.split(' ').first ?? 'Pengaju'}.',
-                      style: const TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const Text(
-                      'Kelola pengajuan dan pantau proses verifikasi dari satu akun.',
-                      style: TextStyle(color: AppColors.inkSoft),
+                    RoleHeroBanner(
+                      badge: 'Portal Pengaju',
+                      title:
+                          'Halo, ${widget.session.user?.name.split(' ').first ?? 'Pengaju'}!',
+                      subtitle:
+                          'Kelola pengajuan dan pantau proses verifikasi dari satu akun.',
+                      icon: Icons.verified_user_outlined,
+                      gradientColors: const [
+                        AppColors.portalNavy2,
+                        AppColors.portalNavy,
+                        AppColors.tealRich,
+                      ],
                     ),
                     const SizedBox(height: 16),
                     Row(
                       children: [
-                        Expanded(child: _stat('Total', data['total'])),
-                        const SizedBox(width: 8),
                         Expanded(
-                          child: _stat('Dalam Proses', data['pending']),
+                          child: _stat(
+                            'Total',
+                            data['total'],
+                            Icons.folder_copy_outlined,
+                            AppColors.ocean,
+                            AppColors.oceanSoft,
+                          ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 10),
                         Expanded(
-                          child: _stat('Disetujui', data['approved']),
+                          child: _stat(
+                            'Diproses',
+                            data['pending'],
+                            Icons.hourglass_top_rounded,
+                            AppColors.amber,
+                            AppColors.amberSoft,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _stat(
+                            'Disetujui',
+                            data['approved'],
+                            Icons.verified_outlined,
+                            AppColors.emerald,
+                            AppColors.emeraldSoft,
+                          ),
                         ),
                       ],
                     ),
@@ -243,31 +280,37 @@ class _ApplicantDashboardScreenState extends State<ApplicantDashboardScreen> {
                       eyebrow: 'PENGAJUAN BARU',
                       title: 'Pilih kategori data',
                     ),
-                    const SizedBox(height: 10),
-                    _service(
-                      'Pelaku Ekraf',
-                      'Profil usaha, subsektor, aktivitas, dan dokumen.',
-                      Icons.storefront_outlined,
-                      () => newSubmission('ekraf'),
+                    const SizedBox(height: 8),
+                    AccentActionCard(
+                      title: 'Pelaku Ekraf',
+                      subtitle: 'Profil usaha, subsektor, aktivitas, dan dokumen.',
+                      icon: Icons.storefront_outlined,
+                      color: AppColors.tealRich,
+                      softColor: AppColors.tealRichSoft,
+                      onTap: () => newSubmission('ekraf'),
                     ),
-                    _service(
-                      'SDM Pariwisata',
-                      'Identitas, pekerjaan, tempat bertugas, dan sertifikat.',
-                      Icons.badge_outlined,
-                      () => newSubmission('sdm'),
+                    AccentActionCard(
+                      title: 'SDM Pariwisata',
+                      subtitle: 'Identitas, pekerjaan, tempat bertugas, dan sertifikat.',
+                      icon: Icons.badge_outlined,
+                      color: AppColors.indigo,
+                      softColor: AppColors.indigoSoft,
+                      onTap: () => newSubmission('sdm'),
                     ),
-                    _service(
-                      'Komunitas / Asosiasi / Lembaga',
-                      'Profil organisasi, kepengurusan, lokasi, dan legalitas.',
-                      Icons.groups_outlined,
-                      () => newSubmission('komunitas'),
+                    AccentActionCard(
+                      title: 'Komunitas / Asosiasi / Lembaga',
+                      subtitle: 'Profil organisasi, kepengurusan, lokasi, dan legalitas.',
+                      icon: Icons.groups_outlined,
+                      color: AppColors.plum,
+                      softColor: AppColors.plumSoft,
+                      onTap: () => newSubmission('komunitas'),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 20),
                     const SectionTitle(
                       eyebrow: 'RIWAYAT',
                       title: 'Pengajuan saya',
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
                     if ((data['items'] as List? ?? []).isEmpty)
                       const EmptyState(
                         icon: Icons.inbox_outlined,
@@ -278,32 +321,99 @@ class _ApplicantDashboardScreenState extends State<ApplicantDashboardScreen> {
                     else
                       ...(data['items'] as List).map((x) {
                         final m = Map<String, dynamic>.from(x as Map);
-                        return Card(
-                          child: ListTile(
-                            title: Text(
-                              '${m['title'] ?? '-'}',
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.w800),
+                        final status = '${m['status'] ?? 'Menunggu'}';
+                        final accent = _statusAccent(status);
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 11),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(
+                              color: accent.withValues(alpha: 0.28),
+                              width: 1.2,
                             ),
-                            subtitle: Text(
-                              '${m['typeLabel'] ?? ''}\n${m['noRegistrasi'] ?? '-'} • ${displayDate(m['createdAt'])}',
-                            ),
-                            isThreeLine: true,
-                            trailing: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                StatusPill('${m['status'] ?? 'Menunggu'}'),
-                                if (m['canEdit'] == true)
-                                  const Text(
-                                    'Bisa diedit',
-                                    style: TextStyle(
-                                      fontSize: 9,
-                                      color: AppColors.tealDark,
+                            boxShadow: [
+                              BoxShadow(
+                                color: accent.withValues(alpha: 0.10),
+                                blurRadius: 10,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: Material(
+                            color: Colors.transparent,
+                            borderRadius: BorderRadius.circular(18),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: () => edit(m),
+                              child: IntrinsicHeight(
+                                child: Row(
+                                  children: [
+                                    Container(width: 5, color: accent),
+                                    Expanded(
+                                      child: ListTile(
+                                        contentPadding:
+                                            const EdgeInsets.symmetric(
+                                          horizontal: 14,
+                                          vertical: 8,
+                                        ),
+                                        title: Text(
+                                          '${m['title'] ?? '-'}',
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 15,
+                                          ),
+                                        ),
+                                        subtitle: Padding(
+                                          padding:
+                                              const EdgeInsets.only(top: 4),
+                                          child: Text(
+                                            '${m['typeLabel'] ?? ''}\n${m['noRegistrasi'] ?? '-'} • ${displayDate(m['createdAt'])}',
+                                            style: const TextStyle(
+                                              color: AppColors.inkSoft,
+                                              height: 1.35,
+                                            ),
+                                          ),
+                                        ),
+                                        isThreeLine: true,
+                                        trailing: Column(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.end,
+                                          children: [
+                                            StatusPill(status),
+                                            if (m['canEdit'] == true) ...[
+                                              const SizedBox(height: 5),
+                                              Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 7,
+                                                  vertical: 2,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: AppColors.oceanSoft,
+                                                  borderRadius:
+                                                      BorderRadius.circular(999),
+                                                ),
+                                                child: const Text(
+                                                  'Bisa diedit',
+                                                  style: TextStyle(
+                                                    fontSize: 9.5,
+                                                    fontWeight: FontWeight.w800,
+                                                    color: AppColors.ocean,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                              ],
+                                  ],
+                                ),
+                              ),
                             ),
-                            onTap: () => edit(m),
                           ),
                         );
                       }),
@@ -312,47 +422,64 @@ class _ApplicantDashboardScreenState extends State<ApplicantDashboardScreen> {
               ),
       );
 
-  Widget _stat(String label, dynamic value) => Card(
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            children: [
-              Text(
-                '${value ?? 0}',
-                style:
-                    const TextStyle(fontSize: 23, fontWeight: FontWeight.w900),
-              ),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                style:
-                    const TextStyle(fontSize: 10, color: AppColors.inkSoft),
-              ),
-            ],
-          ),
-        ),
-      );
-
-  Widget _service(
-    String title,
-    String subtitle,
+  Widget _stat(
+    String label,
+    dynamic value,
     IconData icon,
-    VoidCallback onTap,
+    Color color,
+    Color softColor,
   ) =>
-      Card(
-        child: ListTile(
-          contentPadding: const EdgeInsets.all(14),
-          leading: CircleAvatar(
-            backgroundColor: AppColors.paperBlue,
-            child: Icon(icon, color: AppColors.tealDark),
+      Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Colors.white, softColor],
           ),
-          title: Text(
-            title,
-            style: const TextStyle(fontWeight: FontWeight.w800),
-          ),
-          subtitle: Text(subtitle),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: onTap,
+          border: Border.all(color: color.withValues(alpha: 0.28), width: 1.2),
+          boxShadow: [
+            BoxShadow(
+              color: color.withValues(alpha: 0.13),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+        child: Column(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, color: Colors.white, size: 18),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '${value ?? 0}',
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w900,
+                color: color,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: AppColors.inkSoft,
+              ),
+            ),
+          ],
         ),
       );
 }
@@ -366,43 +493,119 @@ class ApplicantProfileScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final u = session.user;
     return ListView(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(16),
       children: [
-        CircleAvatar(
-          radius: 44,
-          backgroundImage: u?.avatarUrl != null && u!.avatarUrl!.isNotEmpty
-              ? NetworkImage(u.avatarUrl!)
-              : null,
-          child: u?.avatarUrl == null
-              ? const Icon(Icons.person, size: 42)
-              : null,
-        ),
-        const SizedBox(height: 14),
-        Text(
-          u?.name ?? '-',
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
-        ),
-        Text(
-          u?.email ?? '-',
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: AppColors.inkSoft),
-        ),
-        const SizedBox(height: 22),
-        const Card(
-          child: ListTile(
-            leading: Icon(Icons.verified_user_outlined),
-            title: Text('Akun Pengaju Google'),
-            subtitle: Text(
-              'Pengajuan Anda terhubung ke akun Google ini.',
+        Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                AppColors.portalNavy2,
+                AppColors.portalNavy,
+                AppColors.tealRich,
+              ],
             ),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.portalNavy.withValues(alpha: 0.30),
+                blurRadius: 18,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Column(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.65),
+                    width: 2.5,
+                  ),
+                ),
+                child: CircleAvatar(
+                  radius: 42,
+                  backgroundColor: Colors.white.withValues(alpha: 0.2),
+                  backgroundImage:
+                      u?.avatarUrl != null && u!.avatarUrl!.isNotEmpty
+                          ? NetworkImage(u.avatarUrl!)
+                          : null,
+                  child: u?.avatarUrl == null
+                      ? const Icon(Icons.person, size: 42, color: Colors.white)
+                      : null,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                u?.name ?? '-',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 21,
+                  fontWeight: FontWeight.w900,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                u?.email ?? '-',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.85),
+                  fontSize: 13,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(999),
+                  border:
+                      Border.all(color: Colors.white.withValues(alpha: 0.28)),
+                ),
+                child: const Text(
+                  'AKUN PENGAJU TERVERIFIKASI',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.9,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 18),
+        const AccentActionCard(
+          title: 'Akun Pengaju Google',
+          subtitle: 'Pengajuan Anda terhubung aman ke akun Google ini.',
+          icon: Icons.verified_user_outlined,
+          color: AppColors.emerald,
+          softColor: AppColors.emeraldSoft,
+          trailing: SizedBox.shrink(),
+        ),
+        const SizedBox(height: 8),
         OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppColors.danger,
+            side: BorderSide(color: AppColors.danger.withValues(alpha: 0.4)),
+            minimumSize: const Size(44, 50),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
           onPressed: () => session.logout(),
           icon: const Icon(Icons.logout),
-          label: const Text('Keluar dari Akun'),
+          label: const Text(
+            'Keluar dari Akun',
+            style: TextStyle(fontWeight: FontWeight.w700),
+          ),
         ),
       ],
     );

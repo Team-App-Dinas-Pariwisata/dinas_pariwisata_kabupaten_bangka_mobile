@@ -96,35 +96,69 @@ class _StaffChatScreenState extends State<StaffChatScreen> {
             ...items.map((x) {
               final item = Map<String, dynamic>.from(x as Map);
               final unread = int.tryParse('${item['unread_count'] ?? 0}') ?? 0;
-              return Card(
-                child: ListTile(
-                  leading: CircleAvatar(child: Text('#${item['id']}')),
-                  title: Text(
-                    'Pengunjung #${item['id']}',
-                    style: const TextStyle(fontWeight: FontWeight.w800),
+              final accent = unread > 0 ? AppColors.tealRich : AppColors.ocean;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Card(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(
+                      color: unread > 0
+                          ? AppColors.tealRich.withValues(alpha: 0.45)
+                          : AppColors.portalBorder,
+                      width: unread > 0 ? 1.4 : 1,
+                    ),
                   ),
-                  subtitle: Text(
-                    '${item['last_message'] ?? 'Belum ada pesan'}',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  trailing: unread > 0
-                      ? Badge(
-                          label: Text('$unread'),
-                          child: const Icon(Icons.chat_bubble_outline),
-                        )
-                      : const Icon(Icons.chevron_right),
-                  onTap: () async {
-                    await Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => StaffConversationScreen(
-                          id: int.parse('${item['id']}'),
+                  color: unread > 0
+                      ? AppColors.tealRichSoft.withValues(alpha: 0.35)
+                      : Colors.white,
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 6,
+                    ),
+                    leading: CircleAvatar(
+                      backgroundColor: accent,
+                      foregroundColor: Colors.white,
+                      child: Text(
+                        '#${item['id']}',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 12,
                         ),
                       ),
-                    );
-                    load(silent: true);
-                  },
+                    ),
+                    title: Text(
+                      'Pengunjung #${item['id']}',
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    subtitle: Text(
+                      '${item['last_message'] ?? 'Belum ada pesan'}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: AppColors.inkSoft),
+                    ),
+                    trailing: unread > 0
+                        ? Badge(
+                            label: Text('$unread'),
+                            child: Icon(
+                              Icons.chat_bubble,
+                              color: accent,
+                            ),
+                          )
+                        : const Icon(Icons.chevron_right),
+                    onTap: () async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => StaffConversationScreen(
+                            id: int.parse('${item['id']}'),
+                          ),
+                        ),
+                      );
+                      load(silent: true);
+                    },
+                  ),
                 ),
               );
             }),

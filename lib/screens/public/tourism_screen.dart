@@ -8,15 +8,117 @@ import 'recommendation_screen.dart';
 
 class TourismHubScreen extends StatelessWidget {
   const TourismHubScreen({super.key});
-  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Jelajah Bangka')),body:ListView(padding:const EdgeInsets.all(16),children:[
-    const SectionTitle(eyebrow:'JELAJAH',title:'Pilih pengalaman yang ingin Anda temukan.'),const SizedBox(height:14),
-    Card(child:ListTile(contentPadding:const EdgeInsets.all(16),leading:const CircleAvatar(backgroundColor:AppColors.paperBlue,child:Icon(Icons.auto_awesome,color:AppColors.tealDark)),title:const Text('Pencarian Rekomendasi',style:TextStyle(fontWeight:FontWeight.w800)),subtitle:const Text('Atur budget, jarak, kebutuhan khusus, dan prioritas untuk mendapatkan ranking SAW.'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>const RecommendationScreen())))),const SizedBox(height:8),
-    _category(context,'tempat-wisata','Tempat Wisata','Pantai, alam, budaya, dan destinasi pilihan.',Icons.beach_access_outlined,'assets/images/hero.jpg'),
-    _category(context,'kuliner','Kuliner','Cita rasa khas Bangka dan usaha kuliner lokal.',Icons.restaurant_outlined,'assets/images/kuliner.png'),
-    _category(context,'hotel','Hotel','Hotel dan penginapan untuk perjalanan Anda.',Icons.hotel_outlined,'assets/images/hero.jpg'),
-    _category(context,'satwa-endemik','Satwa Endemik','Kenali fauna dan informasi konservasi.',Icons.pets_outlined,'assets/images/kriya.jpg'),
-  ]));
-  Widget _category(BuildContext context,String kind,String title,String sub,IconData icon,String asset)=>Card(clipBehavior:Clip.antiAlias,child:InkWell(onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>TourismListScreen(kind:kind,title:title))),child:Column(children:[SizedBox(height:130,width:double.infinity,child:Stack(fit:StackFit.expand,children:[Image.asset(asset,fit:BoxFit.cover),Container(color:Colors.black.withValues(alpha:.25)),Center(child:Icon(icon,color:Colors.white,size:42))])),ListTile(title:Text(title,style:const TextStyle(fontWeight:FontWeight.w800)),subtitle:Text(sub),trailing:const Icon(Icons.arrow_forward_ios,size:16))])));
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('Jelajah Bangka')),
+        body: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            const SectionTitle(eyebrow: 'JELAJAH', title: 'Pilih pengalaman yang ingin Anda temukan.'),
+            const SizedBox(height: 10),
+            AccentActionCard(
+              title: 'Pencarian Rekomendasi',
+              subtitle: 'Atur budget, jarak, kebutuhan khusus, dan prioritas untuk mendapatkan ranking SAW.',
+              icon: Icons.auto_awesome,
+              color: AppColors.amber,
+              softColor: AppColors.amberSoft,
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RecommendationScreen())),
+            ),
+            const SizedBox(height: 4),
+            _category(context, 'tempat-wisata', 'Tempat Wisata', 'Pantai, alam, budaya, dan destinasi pilihan.', Icons.beach_access_outlined, 'assets/images/hero.jpg', AppColors.ocean, AppColors.oceanSoft),
+            _category(context, 'kuliner', 'Kuliner', 'Cita rasa khas Bangka dan usaha kuliner lokal.', Icons.restaurant_outlined, 'assets/images/kuliner.png', AppColors.coral, AppColors.coralSoft),
+            _category(context, 'hotel', 'Hotel', 'Hotel dan penginapan untuk perjalanan Anda.', Icons.hotel_outlined, 'assets/images/hero.jpg', AppColors.indigo, AppColors.indigoSoft),
+            _category(context, 'satwa-endemik', 'Satwa Endemik', 'Kenali fauna dan informasi konservasi.', Icons.pets_outlined, 'assets/images/kriya.jpg', AppColors.emerald, AppColors.emeraldSoft),
+          ],
+        ),
+      );
+
+  Widget _category(
+    BuildContext context,
+    String kind,
+    String title,
+    String sub,
+    IconData icon,
+    String asset,
+    Color color,
+    Color softColor,
+  ) =>
+      Container(
+        margin: const EdgeInsets.only(bottom: 14),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Colors.white, softColor],
+          ),
+          border: Border.all(color: color.withValues(alpha: 0.28), width: 1.2),
+          boxShadow: [
+            BoxShadow(
+              color: color.withValues(alpha: 0.14),
+              blurRadius: 14,
+              offset: const Offset(0, 5),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(20),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => TourismListScreen(kind: kind, title: title))),
+            child: Column(
+              children: [
+                SizedBox(
+                  height: 132,
+                  width: double.infinity,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.asset(asset, fit: BoxFit.cover),
+                      Container(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              color.withValues(alpha: 0.25),
+                              color.withValues(alpha: 0.72),
+                            ],
+                          ),
+                        ),
+                      ),
+                      Center(
+                        child: Container(
+                          width: 58,
+                          height: 58,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.22),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white.withValues(alpha: 0.5)),
+                          ),
+                          child: Icon(icon, color: Colors.white, size: 32),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                  title: Text(title, style: TextStyle(fontWeight: FontWeight.w900, color: color, fontSize: 16.5)),
+                  subtitle: Text(sub, style: const TextStyle(color: AppColors.inkSoft, fontSize: 12.5)),
+                  trailing: Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                    child: const Icon(Icons.arrow_forward_ios, size: 14, color: Colors.white),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
 }
 
 class TourismListScreen extends StatefulWidget {

@@ -220,14 +220,38 @@ class _DetectionMonitoringScreenState extends State<DetectionMonitoringScreen> {
             crossAxisCount: 2,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            crossAxisSpacing: 10,
-            mainAxisSpacing: 10,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
             childAspectRatio: 1.35,
             children: [
-              _statCard('Total laporan', items.length, Icons.assignment_outlined),
-              _statCard('Hari ini', _todayCount, Icons.today_outlined),
-              _statCard('7 hari terakhir', _weekCount, Icons.date_range_outlined),
-              _statCard('Lokasi tercatat', _countBy('lokasi_nama').length, Icons.place_outlined),
+              VividStatCard(
+                label: 'Total laporan',
+                value: '${items.length}',
+                icon: Icons.assignment_outlined,
+                color: AppColors.ocean,
+                softColor: AppColors.oceanSoft,
+              ),
+              VividStatCard(
+                label: 'Hari ini',
+                value: '$_todayCount',
+                icon: Icons.today_outlined,
+                color: AppColors.coral,
+                softColor: AppColors.coralSoft,
+              ),
+              VividStatCard(
+                label: '7 hari terakhir',
+                value: '$_weekCount',
+                icon: Icons.date_range_outlined,
+                color: AppColors.indigo,
+                softColor: AppColors.indigoSoft,
+              ),
+              VividStatCard(
+                label: 'Lokasi tercatat',
+                value: '${_countBy('lokasi_nama').length}',
+                icon: Icons.place_outlined,
+                color: AppColors.emerald,
+                softColor: AppColors.emeraldSoft,
+              ),
             ],
           ),
           const SizedBox(height: 20),
@@ -279,28 +303,6 @@ class _DetectionMonitoringScreenState extends State<DetectionMonitoringScreen> {
           else
             ...filtered.map(_reportCard),
         ],
-      ),
-    );
-  }
-
-  Widget _statCard(String label, int value, IconData icon) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(color: AppColors.portalAccentSoft, borderRadius: BorderRadius.circular(11)),
-              child: Icon(icon, color: AppColors.portalNavy, size: 21),
-            ),
-            const Spacer(),
-            Text('$value', style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900, color: AppColors.ink)),
-            Text(label, style: const TextStyle(fontSize: 12, color: AppColors.inkSoft)),
-          ],
-        ),
       ),
     );
   }
